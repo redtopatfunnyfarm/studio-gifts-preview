@@ -40,6 +40,9 @@ if (byId('upload')) {
     }
     if (token !== request) return;
     statusLine.textContent = skipped ? 'Skipped '+skipped+' files. Choose JPEG, PNG or WebP under 20 MB and 32 megapixels.' : (typeof files[0]==='string'?'Sample':'Your selection')+' · '+images.length+' on this device';
+    if (!images.length) {
+      statusLine.textContent+=' Your last preview is still visible. Use the sample to clear it.';
+    }
     if (images.length) {
       window.photos = images;
       onReady(images[0]);
@@ -127,6 +130,10 @@ if(page==='services'){
   const service=byId('service');
   const i=['index','frames','home','gift','books','slideshows','songs','restore','gifts','gallery','studio'].indexOf(query.get('from'));
   service.selectedIndex=Math.max(i,0);
+  const models=query.get('models');
+  if(service.selectedIndex===1 && models && /^[a-z0-9 .,&-]{1,175}$/i.test(models)){
+    document.querySelector('textarea').value='Please quote setup for '+models+'.';
+  }
   function draft(){
     byId('amount').hidden=service.selectedIndex!==3;
     const subject=service.value+(byId('amount').hidden?'':' '+byId('amount').querySelector('select').value);

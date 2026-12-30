@@ -150,6 +150,7 @@
         by('divide').value=0;
         by('divide').dispatchEvent(new Event('input',{bubbles:true}));
         mark();
+        frame.focus();
       } else finish();
     };
     frame.onkeydown=e=>{

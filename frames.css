@@ -24,3 +24,9 @@
 #comparison{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-bottom:12px}
 #comparison article{background:white;border-radius:10px;padding:20px}
 #frame-results input{width:20px;height:20px;vertical-align:middle}
+
+.frame-choices{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin-top:18px}
+.frame-choices button{background:#193e38;padding:16px;text-align:left;font-weight:500}
+.frame-choices strong{display:block;font:22px Georgia;margin-top:10px}
+.frame-choices button:hover{background:#873415}
+.frame-selection p,.frame-selection a{overflow-wrap:anywhere}

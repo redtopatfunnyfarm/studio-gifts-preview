@@ -80,10 +80,54 @@
     note.textContent='Use Chrome or Edge to save a silent WebM preview.';
     return;
   }
-  action.textContent='Save silent video preview';
+  const audioArea=document.createElement('fieldset');
+  audioArea.innerHTML='<legend>Optional soundtrack</legend><p>Select an audio file you own or have permission to use. It stays in this browser. The picture preview above is silent. Your soundtrack starts at the beginning of the downloaded movie and stops at the last slide.</p><label>Song file <input type="file" id="soundFile" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm"></label><audio hidden controls id="listen" preload="metadata"></audio><p id="songLength" role="status"></p><label><input type="checkbox" id="licence"> I have permission to include this track.</label> <button type="button" id="removeSound">Remove audio</button>';
+  action.after(audioArea);
+  const player=element('listen');
+  const track=element('soundFile');
+  const consent=element('licence');
+  const hint=element('songLength');
+  let address=null;
+  const remove=element('removeSound');
+  function reset(){
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    player.hidden=true;
+    if(address)URL.revokeObjectURL(address);
+    address=null;
+    consent.checked=false;
+    track.value='';
+    hint.textContent='';
+    consent.parentElement.hidden=remove.hidden=true;
+    action.textContent='Save silent video preview';
+  }
+  function duration(){
+    if(!address || !Number.isFinite(player.duration))return;
+    const length=element('sequence').children.length*Number(element('timing').value);
+    hint.textContent='Track · '+Math.ceil(player.duration)+' seconds. Video · '+length+' seconds. '+(player.duration<length?'The last part will play silently.':player.duration>length?'The audio will end with the video.':'The lengths match.');
+  }
+  player.onloadedmetadata=duration;
+  element('timing').addEventListener('change',duration);
+  new MutationObserver(duration).observe(element('sequence'),{childList:true});
+  player.onerror=()=>{if(address){reset();hint.textContent='Cannot play this recording. Try an MP3 or WAV file.'}};
+  track.onchange=()=>{
+    const file=track.files[0];
+    reset();
+    if(!file)return;
+    if(file.size>60000000 || !file.type.startsWith('audio/')){hint.textContent='Choose an audio file under 60 MB.';return}
+    address=URL.createObjectURL(file);
+    player.src=address;
+    player.hidden=consent.parentElement.hidden=remove.hidden=false;
+    action.textContent='Save preview with audio';
+  };
+  remove.onclick=reset;
+  reset();
   note.textContent='720p WebM · Keep this tab open while it plays through once.';
   action.onclick=async()=>{
-    if(!window.proofPages) return;
+    if(!window.proofPages || action.getAttribute('aria-disabled')==='true') return;
+    if(address&&!consent.checked){hint.textContent='Confirm that you have the rights to use the song first.';consent.focus();return}
+    player.pause();
     const pages=window.proofPages();
     const seconds=Number(element('timing').value);
     const title=element('workTitle').value;
@@ -92,16 +136,46 @@
     canvas.height=720;
     const stream=canvas.captureStream(24);
     const parts=[];
-    const recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+    let mixer=null;
+    let song=null;
+    let recorder;
+    function unlock(){
+      action.removeAttribute('aria-disabled');
+      audioArea.disabled=false;
+      player.hidden=!address;
+      stream.getTracks().forEach(track=>track.stop());
+      if(mixer)mixer.close().catch(()=>{});
+    }
+    action.setAttribute('aria-disabled','true');
+    audioArea.disabled=true;
+    player.hidden=true;
+    try{
+      if(address){
+        mixer=new AudioContext();
+        await mixer.resume();
+        const file=await (await fetch(address)).arrayBuffer();
+        const audio=await mixer.decodeAudioData(file);
+        song=mixer.createBufferSource();
+        song.buffer=audio;
+        const sink=mixer.createMediaStreamDestination();
+        song.connect(sink);
+        stream.addTrack(sink.stream.getAudioTracks()[0]);
+      }
+      recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+    }catch{
+      unlock();
+      note.textContent='This browser could not record the file. Try another audio format or remove the song.';
+      return;
+    }
     let canceled=false;
     const endIfHidden=()=>{if(document.hidden)canceled=true};
     document.addEventListener('visibilitychange',endIfHidden);
-    action.disabled=true;
+
     recorder.ondataavailable=e=>{if(e.data.size) parts.push(e.data)};
     recorder.onstop=()=>{
       stream.getTracks().forEach(track=>track.stop());
       document.removeEventListener('visibilitychange',endIfHidden);
-      action.disabled=false;
+      unlock();
       if(canceled || !parts.length) {
         note.textContent='Recording stopped. Keep the page visible throughout the export and try again.';
         return;
@@ -110,7 +184,16 @@
       note.textContent='Video download requested. Play the file to check the timing.';
     };
     recorder.onerror=()=>{canceled=true};
-    recorder.start(1000);
+    try{
+      recorder.start(1000);
+      if(song)song.start();
+    }catch{
+      canceled=true;
+      if(recorder.state!=='inactive')recorder.stop();
+      else {unlock();document.removeEventListener('visibilitychange',endIfHidden)}
+      note.textContent='Recording failed to start. Try again.';
+      return;
+    }
     const start=performance.now();
     function paint(now){
       const elapsed=Math.max(0,(now-start)/1000);
