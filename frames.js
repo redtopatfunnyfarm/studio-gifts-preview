@@ -41,10 +41,48 @@
     <p class="frame-foot">Preliminary comparison. Retail links open store searches or product pages. These guide links are untracked. Prices and customer ratings can change. Stars reflect <a href="https://www.bestbuy.com/site/searchpage.jsp?id=pcat17071&st=digital+picture+frame">Best Buy listings</a>, including syndicated feedback. Give more weight to larger review counts. Prices also include B&amp;H and Dragon Touch listings. Check the exact model and current price at the retailer.</p>
     <div id="frame-results"></div>
     <section class="frame-help"><h2>Want Dan to load your photos?</h2><p>Bring your own frame or ask Dan to source one. Choose your favorite scans and we’ll prepare the slideshow and test playback. Ask about local delivery and help connecting to your home Wi-Fi. Hardware, setup and travel are quoted separately.</p>
-    <a href="mailto:photoscanningstudio@gmail.com?subject=Digital%20frame%20setup%20quote">Email Dan for a quote</a> · <a href="tel:+17167136537">716-713-6537</a></section>`;
+    <a href="services.html?from=frames">Plan frame setup</a> · <a href="mailto:photoscanningstudio@gmail.com?subject=Digital%20frame%20setup%20quote">Email Dan for a quote</a> · <a href="tel:+17167136537">716-713-6537</a></section>`;
   root.append(guide);
   const notes=guide.querySelector('.frame-notes');
   guide.querySelector('h2').before(guide.querySelector('.frame-filters'));
+  const compareBox=document.createElement('section');
+  compareBox.className='frame-selection';
+  compareBox.innerHTML='<h2>Compare your choices</h2><p id="selection-count" role="status">Select up to three frames from the list.</p><div id="comparison"></div><button type="button" hidden>Clear choices</button>';
+  guide.querySelector('#frame-count').before(compareBox);
+  const selected=new Set();
+  function compare(){
+    const rows=Array.from(selected);
+    const limit=rows.length===3;
+    compareBox.querySelector('button').hidden=!rows.length;
+    guide.querySelectorAll('input[data-pick]').forEach(box=>{
+      box.checked=selected.has(picks[Number(box.dataset.pick)]);
+      box.disabled=!box.checked && limit;
+    });
+    const board=compareBox.querySelector('#comparison');
+    board.replaceChildren();
+    compareBox.querySelector('#selection-count').textContent=rows.length?rows.length+' of 3 chosen. Remove a choice to replace it.':'Select up to three frames from the list.';
+    if(!rows.length)return;
+    const cheapest=Math.min(...rows.map(item=>item[3]));
+    for (const [name,inches,type,price,stars,reviews,why] of rows){
+      const card=document.createElement('article');
+      card.innerHTML='<h3></h3><strong></strong><p></p><p></p><p></p><button type="button">Remove</button>';
+      card.querySelector('h3').textContent=name+' · '+inches+'″';
+      card.querySelector('strong').textContent='$'+price.toFixed(2)+(price===cheapest?'':' · $'+(price-cheapest).toFixed(2)+' more');
+      const lines=card.querySelectorAll('p');
+      lines[0].textContent=type==='USB'?'Offline playback · Check drive compatibility.':'Wi-Fi sharing · Check accounts, app fees and privacy.';
+      lines[1].textContent=stars ? stars+' out of 5 · '+reviews+(reviews===1?' review':' reviews'):'No confirmed rating';
+      lines[2].textContent=why;
+      const remove=card.querySelector('button');
+      remove.setAttribute('aria-label','Remove '+name+' '+inches+' inch '+type);
+      remove.onclick=()=>{
+        selected.delete(rows.find(item=>item[0]===name&&item[1]===inches&&item[2]===type));
+        compare();
+        (board.querySelector('button')||guide.querySelector('input[data-pick]')||mode).focus();
+      };
+      board.append(card);
+    }
+  }
+  compareBox.querySelector('button').onclick=()=>{selected.clear();compare();mode.focus()};
   const [mode, budget, size, sort] = guide.querySelectorAll('select');
   function draw() {
     const list = picks.filter(f => (!mode.value || f[2] === mode.value) && f[3] < Number(budget.value) && f[1] >= Number(size.value));
@@ -54,10 +92,21 @@
       let source = 'https://www.bestbuy.com/site/searchpage.jsp?id=pcat17071&st=' + encodeURIComponent(name+' '+inches+' inch digital photo frame '+detail);
       if (name.includes('ADPF08SF')) source='https://www.bhphotovideo.com/c/product/734352-REG/Aluratek_ADPF08SF_ADPF08SF_8_Inch_Digital_Photo.html';
       if (name === 'Dragon Touch') source='https://dragontouch.com/collections/digital-frame';
-      return `<article><div><h3>${name} · ${inches}″</h3><strong>${type}</strong> · ${rating ? rating.toFixed(1)+' ★ / 5 ('+reviews+(reviews===1?' review':' reviews')+')' : 'Rating unverified'}</div><p>${note}</p><div><strong>$${price.toFixed(2)}</strong><a href="${source}" aria-label="Find at retailer for ${name} ${inches} inch ${type}">Find at retailer ↗</a></div></article>`;
+      return `<article><div><h3>${name} · ${inches}″</h3><strong>${type}</strong> · ${rating ? rating.toFixed(1)+' ★ / 5 ('+reviews+(reviews===1?' review':' reviews')+')' : 'Rating unverified'}</div><div><p>${note}</p><label><input type="checkbox" data-pick="${picks.findIndex(row=>row[0]===name && row[1]===inches && row[2]===type)}" aria-label="Compare ${name} ${inches} inch ${type}"> Compare</label></div><div><strong>$${price.toFixed(2)}</strong><a href="${source}" aria-label="Find at retailer for ${name} ${inches} inch ${type}">Find at retailer ↗</a></div></article>`;
     }).join('');
   }
-  guide.addEventListener('change', draw);
+  guide.addEventListener('change',event=>{
+    const target=event.target;
+    if (target.matches('input[data-pick]')){
+      const item=picks[Number(target.dataset.pick)];
+      if(target.checked) selected.add(item);
+      else selected.delete(item);
+      compare();
+    } else {
+      draw();
+      compare();
+    }
+  });
   draw();
 })();
 

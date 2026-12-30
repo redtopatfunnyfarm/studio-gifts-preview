@@ -1,0 +1,47 @@
+.book-review {
+  background:#fffefa;
+  margin:2rem 0 1rem;
+  border:1px solid #d3c5af;
+  padding:clamp(16px,3vw,32px);
+  border-radius:14px;
+}
+.book-review h2 {margin:0}
+.book-review p,.book-review li {max-width:76ch}
+.book-review label {display:block;margin:1rem 0}
+.book-review select {margin:6px 0}
+.book-review ol {max-height:17rem;overflow:auto;padding-inline-start:2em}
+.book-review li {margin:8px 0}
+.book-review input {width:20px;height:20px;vertical-align:middle}
+.book-review #proofState {font-weight:650}
+.book-review button:disabled {opacity:.75}
+.album-page.guides::after {
+  content:"";position:absolute;pointer-events:none;
+  inset:3.125% 3.125% 3.125% 6.25%;
+  border:2px dashed #9c381e;
+  box-shadow:0 0 0 1px white;
+}
+.album-page.guides.left-page::after {inset-inline:3.125% 6.25%}
+@media print {
+  #paperProof.review-copy .proof-sheet {
+    width:min(92vw,92vh * .8);
+    display:flex;
+    flex-direction:column;
+    gap:2%;
+    justify-content:center;
+    margin:0 auto;
+    align-items:center;
+    padding:5%;
+    text-align:center;
+    break-inside:avoid;
+    border:1px solid #c5bda9;
+    overflow-wrap:anywhere;
+    print-color-adjust:exact;
+    -webkit-print-color-adjust:exact;
+  }
+  #paperProof.review-copy figure {break-before:page}
+  #paperProof.review-copy .proof-sheet img {width:100%;height:0;flex:1;min-height:0}
+  #paperProof.review-copy h2 {font:22pt Georgia;margin:0}
+  #paperProof.review-copy .print-cover {color:white}
+  #paperProof.review-copy figcaption {font-size:14pt}
+  #paperProof.review-copy small {font:9pt system-ui}
+}

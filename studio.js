@@ -45,8 +45,9 @@ if (byId('upload')) {
       onReady(images[0]);
     }
   }
+  const selection=(query.get('selection')||'').split(',').filter(v=>/^[0-3]$/.test(v)).map(v=>samples[Number(v)]);
   const sample = () => show(picker.multiple ? samples : [samples[Number(query.get('sample'))] || samples[0]]);
-  window.photoReady = callback => { onReady = callback; sample() };
+  window.photoReady = callback => { onReady = callback; if(selection.length && picker.multiple) show(selection); else sample() };
   picker.onchange = () => {
     const files = Array.from(picker.files);
     picker.value = '';
@@ -56,7 +57,7 @@ if (byId('upload')) {
   byId('sample').onclick = sample;
 }
 if(page==='songs'){
-  const fields=Array.from(document.querySelectorAll('textarea'));
+  const fields=Array.from(document.querySelectorAll('details textarea'));
   const originals=fields.map(f=>f.parentElement.firstChild.textContent);
   const neutral={
     3:'What names or nicknames should appear in the song?',
@@ -106,6 +107,10 @@ if(page==='gallery'){
     const selected=cards.filter(card=>card.querySelector('input').checked);
     byId('total').textContent=selected.length+' favorites';
     if (only && !selected.length) byId('total').textContent='No favorites selected. Show all photos to choose one.';
+    const choice=selected.map(card=>cards.indexOf(card)).join(',');
+    byId('group').hidden=selected.length===0;
+    byId('toBook').href='books.html?selection='+choice;
+    byId('toShow').href='slideshows.html?selection='+choice;
     const focus=document.activeElement;
     cards.forEach(card=>card.hidden=only&&!selected.includes(card));
     if (focus.closest('article[hidden]')) byId('fav').focus();
@@ -114,6 +119,7 @@ if(page==='gallery'){
   }
   byId('fav').onclick=()=>{only=!only;draw()};
   document.addEventListener('change',draw);
+  window.addEventListener('pageshow',()=>requestAnimationFrame(draw));
   draw();
 }
 if(page==='services'){

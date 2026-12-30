@@ -19,3 +19,8 @@
   #frame-results article div:last-child{display:flex;align-items:center;justify-content:space-between}
 }
 @media(max-width:390px){.frame-filters{grid-template-columns:1fr}}
+
+.frame-selection{margin:24px 0;border-block:1px solid #c0b7a5;padding:18px 0}
+#comparison{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-bottom:12px}
+#comparison article{background:white;border-radius:10px;padding:20px}
+#frame-results input{width:20px;height:20px;vertical-align:middle}

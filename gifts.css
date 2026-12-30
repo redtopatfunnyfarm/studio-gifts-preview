@@ -23,3 +23,11 @@
 #tool .gift-dialog::backdrop {background:#1e201ecc}
 #tool .gift-dialog form {display:flex;justify-content:flex-end;margin:0 0 10px;padding:0}
 #tool .gift-dialog img {display:block;width:min(85vw,960px);max-height:72vh;object-fit:contain}
+
+#arrange{margin:12px 0}
+#arrange[open]{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+#arrange summary,#arrange p {grid-column:1/-1}
+#arrange label {margin:0!important;display:grid!important;align-content:start;gap:4px}
+#arrange input[type=range]{width:100%}
+#arrange summary{padding:10px 0;font-size:20px}
+#arrange #reset-slot{align-self:end}

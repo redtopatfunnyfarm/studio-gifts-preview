@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const root = document.getElementById('tool');
-  const items = ['Coffee mug', 'Classic T-shirt', 'Jigsaw puzzle', 'Framed print', 'Personalized frame'];
+  const items = ['Coffee mug', 'Classic T-shirt', 'Jigsaw puzzle', 'Framed print', 'Personalized frame', 'Fleece blanket', 'Crewneck sweatshirt', 'Beach towel', 'Folding card', 'Photo print', 'Digital frame'];
   root.innerHTML = `
     <div class="gift-panel">
       <fieldset><legend>Photo layout</legend>
@@ -13,9 +13,24 @@
         <label>Add up to three more photos <input id="more-photos" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
         <button type="button" id="swap">Rotate photo order</button>
         <label>Spacing <input type="range" id="spacing" min="0" max="20" value="8"></label>
-        <p id="extra-status" role="status">Choose extra photos to replace the repeated example.</p>
+        <details id="arrange">
+          <summary>Arrange and caption the collage</summary>
+          <label>Background <select id="mat"><option value="#fffaf0">Ivory</option><option value="#203e39">Forest</option><option value="#222">Charcoal</option><option value="#ead8c9">Blush</option></select></label>
+          <label>Outer border <input type="range" id="outer" min="0" max="14" value="3"></label>
+          <label>Column split <input type="range" id="split" min="28" max="72" value="50"></label>
+          <label>Row split <input type="range" id="rows" min="28" max="72" value="50"></label>
+          <label>Caption and date <input id="caption" type="text" maxlength="56" placeholder="Lake Erie · Summer 1979"></label>
+          <p>Each position has its own adjustments. Clockwise from the top left, choose a photo to edit. The product crop controls set the starting position.</p>
+          <label>Position <select id="slot"><option value="0">Top left</option><option value="1">Top right</option><option value="3">Bottom right</option><option value="2">Bottom left</option></select></label>
+          <label>Turn <select id="turn"><option value="0">Original</option><option value="90">90° right</option><option value="180">180°</option><option value="270">90° left</option></select></label>
+          <label>Zoom <input type="range" id="zoom" min="100" max="300" value="100"></label>
+          <label>Move horizontally <input type="range" id="panX" min="-50" max="50" value="0"></label>
+          <label>Move vertically <input type="range" id="panY" min="-50" max="50" value="0"></label>
+          <button type="button" id="reset-slot">Reset position</button>
+        </details>
+        <p id="extra-status"  role="status">Choose extra photos to replace the repeated example.</p>
       </div>
-      <label>Frame inscription <input type="text" id="dedication" placeholder="Our family · 1982" maxlength="42"></label>
+      <label>Frame or card message <input type="text" id="dedication" placeholder="Our family · 1982" maxlength="42"></label>
       <p>These previews illustrate placement. Check the printer’s proof before ordering.</p>
     </div>
     <div class="gift-grid">${items.map((name,i)=>`
@@ -44,6 +59,15 @@
   const dialog = root.querySelector('dialog');
   const find = id => root.querySelector('#'+id);
   let source, others=[], offset=0, version=0;
+  const defaults=()=>({turn:0,zoom:100,panX:0,panY:0});
+  const edits=Array.from({length:4},defaults);
+  const current=()=>edits[Number(find('slot').value)];
+  function syncSlot(){
+    for (const [name,value] of Object.entries(current())) find(name).value=value;
+  }
+  find('slot').onchange=syncSlot;
+  for (const name of Object.keys(defaults())) find(name).oninput=e=>{current()[name]=Number(e.target.value)};
+  find('reset-slot').onclick=()=>{Object.assign(current(),defaults());syncSlot();update()};
   function draw(card, index) {
     if (!source) return;
     const ctx=card.querySelector('canvas').getContext('2d');
@@ -75,26 +99,51 @@
     let soft=false;
     function photo(left,top,w,h,n){
       const image=photos[(n+offset)%photos.length];
-      const scale=(fill.checked? Math.max:Math.min)(w/image.naturalWidth,h/image.naturalHeight);
+      const edit=collage ? edits[photos.length===3 && n===2 ? 3 : n] : defaults();
+      const sideways=edit.turn%180!==0;
+      const iw=image.naturalWidth, ih=image.naturalHeight;
+      const fit=fill.checked?Math.max:Math.min;
+      const scale=fit(w/(sideways?ih:iw),h/(sideways?iw:ih))*edit.zoom/100;
       soft ||= scale>1;
-      const width=image.naturalWidth*scale, height=image.naturalHeight*scale;
+      const width=(sideways?ih:iw)*scale, height=(sideways?iw:ih)*scale;
       ctx.save();
       ctx.beginPath();
       ctx.rect(left,top,w,h);
       ctx.clip();
-      const dx=width>w ? x.value/100 : .5, dy=height>h ? y.value/100 : .5;
-      ctx.drawImage(image,left+(w-width)*dx,top+(h-height)*dy,width,height);
+      const clamp=n=>Math.max(0,Math.min(100,n))/100;
+      const dx=clamp((width>w?Number(x.value):50)+edit.panX);
+      const dy=clamp((height>h?Number(y.value):50)+edit.panY);
+      ctx.translate(left+(w-width)*dx+width/2,top+(h-height)*dy+height/2);
+      ctx.rotate(edit.turn*Math.PI/180);
+      ctx.drawImage(image,-iw*scale/2,-ih*scale/2,iw*scale,ih*scale);
       ctx.restore();
     }
     function artwork(left,top,w,h){
       if(!collage) return photo(left,top,w,h,0);
+      ctx.save();
+      const color=find('mat').value;
+      const text=find('caption').value.trim();
+      ctx.fillStyle=color;
+      ctx.fillRect(left,top,w,h);
+      const border=Number(find('outer').value);
       const gap=Number(find('spacing').value);
-      const cols=photos.length===3 ? 1 : 2;
-      const half=(w-gap)/2, row=(h-gap)/2;
-      photo(left,top,half,cols===1?h:row,0);
-      photo(left+half+gap,top,half,row,1);
-      if(cols===2) photo(left,top+row+gap,half,row,2);
-      photo(left+half+gap,top+row+gap,half,row,cols===1?2:3);
+      const reserve=text?Math.min(26,h*.16):0;
+      const W=w-2*border-gap, H=h-2*border-reserve-gap;
+      const col=W*find('split').value/100, row=H*find('rows').value/100;
+      const l=left+border,t=top+border;
+      const three=photos.length===3;
+      photo(l,t,col,three?H+gap:row,0);
+      photo(l+col+gap,t,W-col,row,1);
+      if(!three) photo(l,t+row+gap,col,H-row,2);
+      photo(l+col+gap,t+row+gap,W-col,H-row,three?2:3);
+      if(text){
+        ctx.fillStyle=['#222','#203e39'].includes(color)?'#ffffff':'#182f29';
+        ctx.font='bold '+Math.round(reserve*.68)+'px Georgia';
+        ctx.textAlign='center';
+        ctx.textBaseline='middle';
+        ctx.fillText(text,left+w/2,top+h-border-reserve/2,w-2*border);
+      }
+      ctx.restore();
     }
     if(index===0){
       shape(new Path2D('M305 100 C446 58 407 261 302 262 L303 233 C381 231 392 105 308 130Z'),'#fffefa');
@@ -146,6 +195,52 @@
       ctx.lineWidth=1;
       ctx.stroke(cuts);
       ctx.restore();
+    } else if(index===5 || index===7){
+      const blanket=index===5;
+      ctx.save();
+      ctx.translate(240,180);
+      ctx.rotate(blanket?-.045:.052);
+      const w=blanket?358:172,h=blanket?274:306;
+      const rectangle=new Path2D();
+      rectangle.roundRect(-w/2,-h/2,w,h,blanket?14:3);
+      shape(rectangle,'#faf8ef');
+      ctx.clip(rectangle);
+      const hem=blanket?10:7;
+      artwork(-w/2+hem,-h/2+hem,w-2*hem,h-2*hem);
+      ctx.setLineDash([2,3]);
+      ctx.strokeStyle='#6e594e';
+      ctx.lineWidth=.9;
+      ctx.strokeRect(-w/2+4,-h/2+4,w-8,h-8);
+      ctx.restore();
+    } else if(index===6){
+      shape(new Path2D('M196 24 Q239 50 284 24 L345 44 L438 280 L390 295 L335 150 L340 312 L140 312 L145 150 L90 295 L42 280 L135 44Z'),
+        gradient(45,430,['#b0afac','#f7f6f0','#eae8e3','#fff','#dad7d0']));
+      ctx.strokeStyle='#bab6ad';
+      ctx.lineWidth=3;
+      ctx.stroke(new Path2D('M191 27 Q239 83 289 27 M141 295 H339 M82 270 L123 141 M398 270 L357 141'));
+      artwork(165,94,150,162);
+    } else if(index===8){
+      shape(new Path2D('M40 217L159 52L443 215L324 338Z'),'#ddd3c2');
+      shape(new Path2D('M81 34H394V311H81Z'),'#fffdf6');
+      artwork(98,52,279,194);
+      ctx.fillStyle='#3f4336';
+      ctx.textAlign='center';
+      ctx.font='italic 21px Georgia';
+      ctx.fillText(find('dedication').value.trim()||'With love',238,284,272);
+    } else if(index===9){
+      shape(new Path2D('M46 31H434V329H46Z'),'#fffef9');
+      artwork(60,45,360,270);
+    } else if(index===10){
+      const bezel=new Path2D();
+      bezel.roundRect(35,39,410,282,8);
+      shape(bezel,'#252524');
+      ctx.fillStyle='#000';
+      ctx.fillRect(56,61,368,238);
+      artwork(60,65,360,230);
+      ctx.fillStyle='#dfa957';
+      ctx.beginPath();
+      ctx.arc(240,310,2,0,Math.PI*2);
+      ctx.fill();
     } else {
       const wood=index===4;
       shape(new Path2D('M55 31H425V329H55Z'),wood?'#9a603a':'#28231f');
@@ -168,6 +263,11 @@
   }
   function update(){
     find('collage-tools').hidden=!root.querySelector('input[value=collage]').checked;
+    const three = others.length===2;
+    find('slot').querySelector('option[value="2"]').disabled=three;
+    if(three && find('slot').value==='2'){find('slot').value='0';syncSlot()}
+    find('slot').querySelector('option[value="0"]').textContent=three?'Left column':'Top left';
+
     cards.forEach(draw);
   }
   cards.forEach((card,i)=>{
@@ -192,7 +292,12 @@
   find('swap').onclick=()=>{offset=(offset+1)%(others.length+1);update()};
   find('more-photos').onchange=async event=>{
     const batch=++version;
-    const picks=Array.from(event.target.files).slice(0,3);
+    if(event.target.files.length>3){
+      find('extra-status').textContent='Choose up to three extra pictures.';
+      event.target.value='';
+      return;
+    }
+    const picks=Array.from(event.target.files);
     const loaded=await Promise.allSettled(picks.map(async file=>{
       if (!['image/png','image/webp','image/jpeg'].includes(file.type) || file.size>20000000) throw Error('Unsupported photo');
       const url=URL.createObjectURL(file);
@@ -211,6 +316,12 @@
     others=[];
     offset=0;
     find('dedication').value='';
+    find('caption').value='';
+    find('slot').selectedIndex=0;
+    find('mat').selectedIndex=0;
+    ['outer','rows','split','spacing'].forEach(id=>find(id).value=find(id).defaultValue);
+    edits.forEach(edit=>Object.assign(edit,defaults()));
+    syncSlot();
     find('more-photos').value='';
     find('extra-status').textContent='Choose extra photos to replace the repeated example.';
     root.querySelector('input[value=single]').checked=true;

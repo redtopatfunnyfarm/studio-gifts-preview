@@ -1,0 +1,10 @@
+#tool .brief-actions {border-block:1px solid #beb49d;margin:28px 0;padding:20px 0}
+#tool .brief-actions h2 {margin:0;font-size:clamp(24px, 5vw, 32px)}
+#tool .brief-actions input[type=file]{display:block;width:100%;padding:12px;border:1px dashed #81745e;background:#f7f2e9;margin-top:7px}
+#tool .brief-actions input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+#tool .brief-actions [role=status]{font-weight:600;color:#68421c}
+#tool .brief-actions p:empty{margin:0}
+#tool .brief-actions #versions p{white-space:pre-wrap;overflow-wrap:anywhere}
+#tool #clearSongProject,#tool #clear{background:white;color:#723410;border:1px solid #723410}
+#tool #saveWording:disabled{cursor:not-allowed;background:#625f5c}
+#reviewWords{scroll-margin-top:20px}

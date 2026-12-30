@@ -36,7 +36,7 @@
     function update() {
       adjusted.style.clipPath = 'inset(0 0 0 ' + get('divide').value + '%)';
       adjusted.style.filter = `brightness(${get('light').value}%) contrast(${get('tones').value}%) saturate(${get('vivid').value}%) sepia(${get('warm').value}%)`;
-      host.querySelectorAll('output').forEach(o => o.value = get(o.htmlFor[0]).value + '%');
+      host.querySelectorAll('output[for]').forEach(o => o.value = get(o.htmlFor[0]).value + '%');
     }
     host.oninput = update;
     get('resetPhoto').onclick = () => {
