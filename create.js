@@ -73,6 +73,10 @@
   let order = [];
   get('position').parentElement.append(get(book?'showCover':'watch'));
   const captions = new Map();
+  window.proofPages = () => {
+    stop();
+    return order.map(image => ({image,caption:captions.get(image)||''}));
+  };
   const proof = get('proof');
   const photo = get('proofImage');
   function stop() {

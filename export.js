@@ -1,0 +1,147 @@
+// Browser-only copies. No work is queued with the Studio or a printer.
+(() => {
+  const page = document.body.dataset.page;
+  const tool = document.querySelector('#tool');
+  const save = (blob,name) => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),6000);
+  };
+  if(page === 'gifts'){
+    for (const product of tool.querySelectorAll('article')) {
+      const name = product.querySelector('h2').textContent;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label','Save preview of '+name);
+      button.textContent = 'Save preview';
+      button.onclick = () => product.querySelector('canvas').toBlob(blob=>save(blob,name+' preview.png'));
+      product.append(button);
+    }
+    return;
+  }
+  const panel = document.createElement('section');
+  panel.className = 'exports';
+  tool.after(panel);
+  const action = document.createElement('button');
+  const note = document.createElement('p');
+  note.setAttribute('role','status');
+  panel.append(action,note);
+  const element = id=>document.getElementById(id);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if(page==='restore'){
+    action.textContent='Save adjusted preview';
+    note.textContent='JPEG · up to 2,000 pixels on the long edge. The original stays on your device.';
+    action.onclick=()=>{
+      const img=element('tool').querySelector('.compare-photo img:last-of-type');
+      canvas.width=img.naturalWidth;
+      canvas.height=img.naturalHeight;
+      ctx.filter=img.style.filter;
+      ctx.drawImage(img,0,0);
+      canvas.toBlob(blob=>save(blob,'Adjusted-scan.jpg'),'image/jpeg',0.95);
+    };
+    return;
+  }
+  if(page==='books'){
+    action.textContent='Print or save a PDF proof';
+    note.textContent='One photo per page. Choose Save as PDF in the print window. This proof is for review.';
+    action.onclick=async()=>{
+      if(!window.proofPages) return;
+      const pages=window.proofPages();
+      const proof=document.createElement('div');
+      proof.id='paperProof';
+      const cover=document.createElement('h1');
+      cover.textContent=element('workTitle').value+' · '+element('binding').value;
+      cover.style.color=element('cover').value;
+      proof.append(cover);
+      for(const item of pages){
+        const sheet=document.createElement('figure');
+        const img=new Image();
+        img.src=item.image.src;
+        img.style.objectFit=element('layout').value;
+        const caption=document.createElement('figcaption');
+        caption.textContent=item.caption;
+        sheet.append(img,caption);
+        proof.append(sheet);
+      }
+      document.body.append(proof);
+      try{
+        await Promise.all([...proof.querySelectorAll('img')].map(img=>img.decode()));
+        window.print();
+      }catch{note.textContent='Unable to prepare the proof. Try selecting the photos again.'}
+      finally{proof.remove()}
+    };
+    return;
+  }
+  if(!window.MediaRecorder || !canvas.captureStream || !MediaRecorder.isTypeSupported('video/webm')){
+    action.hidden=true;
+    note.textContent='Use Chrome or Edge to save a silent WebM preview.';
+    return;
+  }
+  action.textContent='Save silent video preview';
+  note.textContent='720p WebM · Keep this tab open while it plays through once.';
+  action.onclick=async()=>{
+    if(!window.proofPages) return;
+    const pages=window.proofPages();
+    const seconds=Number(element('timing').value);
+    const title=element('workTitle').value;
+    const effect=element('motion').value;
+    canvas.width=1280;
+    canvas.height=720;
+    const stream=canvas.captureStream(24);
+    const parts=[];
+    const recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+    let canceled=false;
+    const endIfHidden=()=>{if(document.hidden)canceled=true};
+    document.addEventListener('visibilitychange',endIfHidden);
+    action.disabled=true;
+    recorder.ondataavailable=e=>{if(e.data.size) parts.push(e.data)};
+    recorder.onstop=()=>{
+      stream.getTracks().forEach(track=>track.stop());
+      document.removeEventListener('visibilitychange',endIfHidden);
+      action.disabled=false;
+      if(canceled || !parts.length) {
+        note.textContent='Recording stopped. Keep the page visible throughout the export and try again.';
+        return;
+      }
+      save(new Blob(parts,{type:'video/webm'}),'Family-preview.webm');
+      note.textContent='Video download requested. Play the file to check the timing.';
+    };
+    recorder.onerror=()=>{canceled=true};
+    recorder.start(1000);
+    const start=performance.now();
+    function paint(now){
+      const elapsed=Math.max(0,(now-start)/1000);
+      const n=Math.floor(elapsed/seconds);
+      if(canceled || n>=pages.length){
+        if(recorder.state!=='inactive')recorder.stop();
+        return;
+      }
+      const {image,caption}=pages[n];
+      const factor=Math.min(1280/image.naturalWidth,720/image.naturalHeight);
+      const w=image.naturalWidth*factor, h=image.naturalHeight*factor;
+      const progress=Math.min(1,(elapsed%seconds)*2.5);
+      ctx.fillStyle='#121212';
+      ctx.fillRect(0,0,1280,720);
+      ctx.globalAlpha=effect==='fade'?progress:1;
+      ctx.drawImage(image,(1280-w)/2+(effect==='slide'?(1-progress)*120:0),(720-h)/2,w,h);
+      ctx.globalAlpha=1;
+      function line(value,y){
+        if(!value)return;
+        ctx.fillStyle='#121212cb';
+        ctx.fillRect(0,y-46,1280,68);
+        ctx.font='36px Georgia';
+        ctx.fillStyle='white';
+        ctx.textAlign='center';
+        ctx.fillText(value,640,y,1200);
+      }
+      if(n===0)line(title,46);
+      line(caption,695);
+      note.textContent='Recording frame '+(n+1)+' of '+pages.length+' · '+Math.ceil(pages.length*seconds-elapsed)+' seconds remaining';
+      requestAnimationFrame(paint);
+    }
+    requestAnimationFrame(paint);
+  };
+})();
