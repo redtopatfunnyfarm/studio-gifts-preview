@@ -1,0 +1,63 @@
+(() => {
+  const root = document.getElementById('tool');
+  const picks = [
+    // Name, diagonal, connection, price at research, stars, review count, reason to consider, optional model details
+    ['Sonicgrace', 7, 'USB', 39.99, 4.5, 2, 'Budget pick for playing a small USB drive on a desk.', 'remote control plug and play'],
+    ['Aluratek ADPF08SF', 8, 'USB', 49.95, null, null, 'A 4:3 screen suits many classic snapshots. Check USB playback instructions before ordering.'],
+    ['eco4life', 7, 'Wi-Fi', 49.99, 4.4, 5, 'A compact app-controlled choice for a crowded shelf.'],
+    ['URAO', 10.1, 'Wi-Fi', 66.49, 5, 1, 'Touch control with 32 GB of storage for a first family frame.'],
+    ['Aluratek LCD', 8, 'Wi-Fi', 69.99, 4.1, 63, 'Small screen for a bedside table where space matters.'],
+    ['eco4life', 10.1, 'Wi-Fi', 69.99, 5, 1, 'Consider for a desktop display with 16 GB of storage.', '16GB'],
+    ['Aluratek IPS', 10, 'Wi-Fi', 79.99, 4.4, 847, 'Value pick for touch controls with a substantial review history.'],
+    ['Aluratek Touchscreen', 10, 'Wi-Fi', 99, 4.3, 259, 'A second 10-inch option. Compare its app and storage with the IPS model.'],
+    ['Amazon Alexa Photo Frame', 10, 'Wi-Fi', 134.99, 5, 4, 'Consider for a household already using Alexa. Check account requirements.'],
+    ['Aluratek Touchscreen', 15, 'Wi-Fi', 129.99, 4.2, 468, 'A larger display for group shots on a mantel.'],
+    ['Aluratek ADMPF315F', 15, 'USB', 130.92, 3.5, 16, 'Large offline option. Read the mixed feedback before buying.'],
+    ['Aura Carver Mat', 10, 'Wi-Fi', 139.99, 4.9, 497, 'Our family pick for sharing new photos with grandparents.'],
+    ['Aura Carver', 10, 'Wi-Fi', 149.99, 4.7, 11, 'Landscape display with a narrow border for wide photos.', 'charcoal'],
+    ['Pexar Lexar 2K', 11, 'Wi-Fi', 149.99, null, null, 'Anti-glare display for bright rooms and detailed scans.'],
+    ['Aura Carver Stone', 10.1, 'Wi-Fi', 169.99, 4.7, 12, 'A textured surround for a tabletop display.'],
+    ['Aura Aspen', 12, 'Wi-Fi', 209.99, 4.8, 127, 'A mid-size gift when a 15-inch screen feels too big.'],
+    ['Pexar Starlight', 15.6, 'Wi-Fi', 229.99, 5, 1, 'Anti-glare touch display with 64 GB for a larger collection.'],
+    ['Dragon Touch', 21.5, 'Wi-Fi', 249.99, null, null, 'Largest screen here. Measure wall space and check the outlet location.'],
+    ['Aura Walden', 15, 'Wi-Fi', 269.99, 4.8, 204, 'Premium Wi-Fi pick for a wall or a tabletop.'],
+    ['Aluratek ePaper', 13.3, 'Wi-Fi', 349.99, null, null, 'Battery-powered display for a favorite still image. Check refresh intervals.']
+  ];
+  const guide = document.createElement('section');
+  guide.className = 'frame-guide';
+  guide.innerHTML = `
+    <h2>How will you add photos?</h2>
+    <div class="frame-notes">
+      <div><h3>From a USB drive</h3><p>Good for a home without internet. Check supported file types and drive size. Some frames play directly from the drive, so it stays plugged in.</p></div>
+      <div><h3>From a phone over Wi-Fi</h3><p>Good for relatives sending pictures from afar. Check the app, privacy settings, subscription fees and who can send photos before buying.</p></div>
+    </div>
+    <div class="frame-filters">
+      <label>Connection<select id="frame-mode"><option value="">All frames</option><option>USB</option><option>Wi-Fi</option></select></label>
+      <label>Budget<select id="frame-budget"><option value="9999">Any price</option><option value="50">Under $50</option><option value="100">Under $100</option><option value="150">Under $150</option><option value="250">Under $250</option></select></label>
+      <label>Screen<select id="frame-size"><option value="0">Any size</option><option value="10">10″ or larger</option><option value="15">15″ or larger</option><option value="20">20″ or larger</option></select></label>
+      <label>Sort by<select id="frame-sort"><option>Lowest price</option><option>Highest price</option><option>Largest screen</option><option>Most reviews</option></select></label>
+    </div>
+    <h2 id="frame-count" role="status"></h2>
+    <p class="frame-foot">Preliminary comparison. Retail links open store searches or product pages. These guide links are untracked. Prices and customer ratings can change. Stars reflect <a href="https://www.bestbuy.com/site/searchpage.jsp?id=pcat17071&st=digital+picture+frame">Best Buy listings</a>, including syndicated feedback. Give more weight to larger review counts. Prices also include B&amp;H and Dragon Touch listings. Check the exact model and current price at the retailer.</p>
+    <div id="frame-results"></div>
+    <section class="frame-help"><h2>Want Dan to load your photos?</h2><p>Bring your own frame or ask Dan to source one. Choose your favorite scans and we’ll prepare the slideshow and test playback. Ask about local delivery and help connecting to your home Wi-Fi. Hardware, setup and travel are quoted separately.</p>
+    <a href="mailto:photoscanningstudio@gmail.com?subject=Digital%20frame%20setup%20quote">Email Dan for a quote</a> · <a href="tel:+17167136537">716-713-6537</a></section>`;
+  root.append(guide);
+  const notes=guide.querySelector('.frame-notes');
+  guide.querySelector('h2').before(guide.querySelector('.frame-filters'));
+  const [mode, budget, size, sort] = guide.querySelectorAll('select');
+  function draw() {
+    const list = picks.filter(f => (!mode.value || f[2] === mode.value) && f[3] < Number(budget.value) && f[1] >= Number(size.value));
+    list.sort([(a,b)=>a[3]-b[3], (a,b)=>b[3]-a[3], (a,b)=>b[1]-a[1], (a,b)=>b[5]-a[5]][sort.selectedIndex]);
+    guide.querySelector('#frame-count').textContent = list.length ? `${list.length} of ${picks.length} frames` : 'No matches. Try a larger budget or a smaller screen.';
+    guide.querySelector('#frame-results').innerHTML = list.map(([name, inches, type, price, rating, reviews, note, detail='']) => {
+      let source = 'https://www.bestbuy.com/site/searchpage.jsp?id=pcat17071&st=' + encodeURIComponent(name+' '+inches+' inch digital photo frame '+detail);
+      if (name.includes('ADPF08SF')) source='https://www.bhphotovideo.com/c/product/734352-REG/Aluratek_ADPF08SF_ADPF08SF_8_Inch_Digital_Photo.html';
+      if (name === 'Dragon Touch') source='https://dragontouch.com/collections/digital-frame';
+      return `<article><div><h3>${name} · ${inches}″</h3><strong>${type}</strong> · ${rating ? rating.toFixed(1)+' ★ / 5 ('+reviews+(reviews===1?' review':' reviews')+')' : 'Rating unverified'}</div><p>${note}</p><div><strong>$${price.toFixed(2)}</strong><a href="${source}" aria-label="Find at retailer for ${name} ${inches} inch ${type}">Find at retailer ↗</a></div></article>`;
+    }).join('');
+  }
+  guide.addEventListener('change', draw);
+  draw();
+})();
+

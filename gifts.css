@@ -1,0 +1,25 @@
+#tool .gift-panel {display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin:24px 0;color:var(--ink)}
+#tool .gift-panel fieldset {border:0;padding:0;margin:0}
+#tool .gift-panel legend {font-weight:700;margin-bottom:8px}
+#tool .gift-panel label {margin-right:12px;font-weight:600}
+#tool .gift-panel p {font-size:.94rem;width:100%;margin:0}
+#tool .gift-panel input {max-width:100%;font:inherit}
+#tool .gift-panel input[type=text] {display:block;padding:9px 12px;border-radius:7px;border:1px solid #95897b;background:#fff;margin-top:5px;color:var(--ink);width:min(100%,320px)}
+#tool #collage-tools {order:3;width:100%;background:#f4eee4;padding:16px;border-radius:10px}
+#tool #collage-tools label {display:inline-block;margin:8px 8px 8px 0;max-width:100%}
+#tool #collage-tools button {margin-right:10px}
+#tool input {accent-color:var(--accent);vertical-align:middle}
+#tool .gift-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:30px 22px;align-items:start}
+#tool .gift-grid article {min-width:0;text-align:left}
+#tool .gift-grid article h2 {font-size:1.4rem;margin:14px 0 9px;line-height:1.18}
+#tool .gift-open {position:relative;display:block;overflow:hidden;width:100%;padding:0;border-radius:15px;border:0;cursor:zoom-in}
+#tool .gift-open canvas {display:block;width:100%;height:auto;max-width:none}
+#tool .gift-open span {position:absolute;bottom:10px;right:10px;background:#fffef9;color:var(--ink);padding:5px 12px;border-radius:20px;font-size:.85rem}
+#tool .gift-adjust {display:flex;gap:10px;align-items:center;justify-content:space-between}
+#tool .gift-adjust button {background:transparent;color:var(--ink);text-decoration:underline;padding:8px 0;border:none;font-size:.92rem}
+#tool .gift-adjust+div label {display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+#tool small {color:#8d3714}
+#tool .gift-dialog {background:#fffef7;border:none;border-radius:16px;padding:12px;max-width:95vw;max-height:93vh;margin:auto}
+#tool .gift-dialog::backdrop {background:#1e201ecc}
+#tool .gift-dialog form {display:flex;justify-content:flex-end;margin:0 0 10px;padding:0}
+#tool .gift-dialog img {display:block;width:min(85vw,960px);max-height:72vh;object-fit:contain}

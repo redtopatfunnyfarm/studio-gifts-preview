@@ -1,0 +1,132 @@
+'use strict';
+const byId = id => document.getElementById(id);
+const page = document.body.dataset.page;
+const query = new URLSearchParams(location.search);
+if (byId('upload')) {
+  const picker = byId('upload');
+  const statusLine = byId('status');
+  let onReady;
+  let request = 0;
+  const samples = ['sample.webp','tree.webp','zoo.webp','water.webp'];
+  async function show(files) {
+    const token = ++request;
+    statusLine.textContent = 'Opening photos…';
+    const images = [];
+    let skipped = 0;
+    for (const file of files) {
+      if (token !== request) return;
+      const sample = typeof file === 'string';
+      if (!sample && (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 20000000)) {
+        skipped++;
+        continue;
+      }
+      const img = new Image();
+      const localURL = sample ? file : URL.createObjectURL(file);
+      img.src = localURL;
+      try {
+        await img.decode();
+        if (img.width * img.height > 32000000) {skipped++; continue}
+        if (!sample) {
+          const canvas = document.createElement('canvas');
+          const ratio = Math.min(1,2000 / Math.max(img.width,img.height));
+          canvas.width = Math.round(img.width*ratio);
+          canvas.height = Math.round(img.height*ratio);
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          img.src = canvas.toDataURL('image/webp',0.94);
+          await img.decode();
+        }
+        images.push(img);
+      } catch {skipped++} finally {if (!sample) URL.revokeObjectURL(localURL)}
+    }
+    if (token !== request) return;
+    statusLine.textContent = skipped ? 'Skipped '+skipped+' files. Choose JPEG, PNG or WebP under 20 MB and 32 megapixels.' : (typeof files[0]==='string'?'Sample':'Your selection')+' · '+images.length+' on this device';
+    if (images.length) {
+      window.photos = images;
+      onReady(images[0]);
+    }
+  }
+  const sample = () => show(picker.multiple ? samples : [samples[Number(query.get('sample'))] || samples[0]]);
+  window.photoReady = callback => { onReady = callback; sample() };
+  picker.onchange = () => {
+    const files = Array.from(picker.files);
+    picker.value = '';
+    if (files.length > 30) statusLine.textContent='Choose up to 30 photos per preview.';
+    else if (files.length) show(files);
+  };
+  byId('sample').onclick = sample;
+}
+if(page==='songs'){
+  const fields=Array.from(document.querySelectorAll('textarea'));
+  const originals=fields.map(f=>f.parentElement.firstChild.textContent);
+  const neutral={
+    3:'What names or nicknames should appear in the song?',
+    5:'Which place and time should the first verse take us to?',
+    6:'How did this person become part of your life?',
+    7:'Which everyday routine brings them to mind?',
+    8:'Who else belongs in this story?',
+    9:'What three words describe them best?',
+    19:'What music reminds you of this occasion?',
+    27:'What small gesture did you notice first?',
+    28:'Which turning point should the song mention?',
+    29:'What was an early home like?',
+    30:'Which town or neighborhood felt like home?',
+    42:'What habit always makes you smile?',
+    43:'What detail would a close friend recognize?'
+  };
+  function adapt(){
+    fields.forEach((field,index)=>{
+      field.parentElement.firstChild.textContent=byId('occasion').selectedIndex>=2&&neutral[index+1]?(index+1)+'. '+neutral[index+1]:originals[index];
+    });
+  }
+  byId('occasion').onchange=adapt;
+  adapt();
+  byId('clear').onclick=()=>{
+    if(fields.some(f=>f.value)&&confirm('Clear all answers from this page?')) {
+      fields.forEach(f=>f.value='');
+      update();
+    }
+  };
+  const update=()=>byId('count').textContent=fields.filter(f=>f.value.trim()).length+' of '+fields.length+' answered';
+  document.addEventListener('input',update);
+  update();
+  byId('save').onclick=()=>{
+    const answers=fields.map(f=>f.parentElement.firstChild.textContent+'\n'+f.value).join('\n\n');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([byId('tier').value+' · '+byId('occasion').value+'\n'+answers],{type:'text/plain'}));
+    a.download='My-song-answers.txt';
+    a.click();
+    byId('count').textContent='Download requested. Keep the answer file private.';
+    setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  };
+}
+if(page==='gallery'){
+  let only=false;
+  const cards=Array.from(document.querySelectorAll('article'));
+  function draw(){
+    const selected=cards.filter(card=>card.querySelector('input').checked);
+    byId('total').textContent=selected.length+' favorites';
+    if (only && !selected.length) byId('total').textContent='No favorites selected. Show all photos to choose one.';
+    const focus=document.activeElement;
+    cards.forEach(card=>card.hidden=only&&!selected.includes(card));
+    if (focus.closest('article[hidden]')) byId('fav').focus();
+    byId('fav').setAttribute('aria-pressed',String(only));
+    byId('fav').textContent=only?'Show all photos':'Show favorites';
+  }
+  byId('fav').onclick=()=>{only=!only;draw()};
+  document.addEventListener('change',draw);
+  draw();
+}
+if(page==='services'){
+  if (Date.now()>=Date.parse('2027-01-18T00:00:00-05:00')) byId('opening').hidden=true;
+  const service=byId('service');
+  const i=['index','frames','home','gift','books','slideshows','songs','restore','gifts','gallery','studio'].indexOf(query.get('from'));
+  service.selectedIndex=Math.max(i,0);
+  function draft(){
+    byId('amount').hidden=service.selectedIndex!==3;
+    const subject=service.value+(byId('amount').hidden?'':' '+byId('amount').querySelector('select').value);
+    byId('ask').href='mailto:photoscanningstudio@gmail.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(document.querySelector('textarea').value);
+  }
+  document.addEventListener('input',draft);
+  document.addEventListener('change',draft);
+  draft();
+}

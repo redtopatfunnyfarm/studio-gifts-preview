@@ -1,0 +1,42 @@
+/* Persistent photo guide. Artwork moves; controls remain stable and reachable. */
+.pss-mascot-widget{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:1000;width:230px;display:flex;flex-direction:column;align-items:center;isolation:isolate;box-sizing:border-box}
+.pss-mascot-widget[hidden]{display:none!important}
+body .pss-mascot-widget #pssChatBtn{position:static!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:4px!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;transform:none!important;min-height:44px!important;border-radius:8px!important;cursor:pointer}
+.pss-mascot-art{display:block;position:relative;flex-shrink:0;width:220px;height:330px;animation:pssGentleBob 6s ease-in-out infinite;pointer-events:none}
+body .pss-mascot-widget #pssChatBtn .pss-mascot-frame{position:absolute;inset:0;display:block!important;width:100%!important;height:100%!important;object-fit:contain;padding:0;border:0;border-radius:0;background:none;opacity:0;transition:opacity 250ms ease;animation:none!important;transform:none!important;filter:drop-shadow(0 3px 5px #30221624)}
+body .pss-mascot-widget #pssChatBtn .pss-mascot-frame.is-current{opacity:1}
+body .pss-mascot-widget #pssChatBtn .pss-chat-cta{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:210px;min-height:54px;margin-bottom:-5px;background:#fff8ec;color:#49311e;border:2px solid #79512d;border-radius:18px;padding:10px 16px;font:700 14px/1.35 Arial,sans-serif;text-align:center;box-shadow:0 4px 12px #30221624;transform:none!important}
+body .pss-mascot-widget #pssChatBtn .pss-chat-cta::after{content:"";position:absolute;left:50%;bottom:-12px;width:20px;height:20px;background:#fff8ec;border-right:2px solid #79512d;border-bottom:2px solid #79512d;transform:translateX(-50%) rotate(45deg);z-index:-1}
+body .pss-mascot-widget button:focus-visible{outline:3px solid #977129!important;outline-offset:3px}
+.pss-mascot-widget.is-paused .pss-mascot-art{animation-play-state:paused}
+.pss-mascot-widget.is-paused .pss-mascot-frame{transition:none!important}
+/* Minimize control on the speech bubble, and the small round face it collapses to. */
+body .pss-mascot-widget .pss-mascot-min{position:absolute;top:-10px;right:-4px;z-index:1001;display:flex;align-items:center;justify-content:center;width:30px;height:30px;min-height:0;margin:0;padding:0;border:2px solid #fff8ec;border-radius:50%;background:#79512d;color:#fff;box-shadow:0 2px 6px #30221640;cursor:pointer}
+/* Tap area grows up and right only, away from the bubble, so a tap on the bubble still opens the chat. */
+body .pss-mascot-widget .pss-mascot-min::before{content:"";position:absolute;inset:-8px -8px 0 0}
+body .pss-mascot-widget .pss-mascot-min span{display:block;width:14px;height:3px;border-radius:2px;background:currentColor}
+.pss-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+body .pss-mascot-widget .pss-mascot-min:hover{background:#49311e}
+body .pss-mascot-widget .pss-chat-mini{display:none;position:relative;width:64px;height:64px;min-height:0;margin:0;padding:0;border:3px solid #79512d;border-radius:50%;background:#fff8ec;box-shadow:0 4px 12px #30221640;cursor:pointer;transition:transform 150ms ease}
+body .pss-mascot-widget .pss-chat-mini img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+body .pss-mascot-widget .pss-chat-mini:hover{transform:scale(1.06)}
+.pss-chat-mini-badge{position:absolute;top:-4px;right:-4px;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border:2px solid #fff8ec;border-radius:50%;background:#79512d;color:#fff;font:700 13px/1 Arial,sans-serif}
+.pss-mascot-widget.is-min{width:auto;align-items:flex-end}
+body .pss-mascot-widget.is-min #pssChatBtn,body .pss-mascot-widget.is-min .pss-mascot-min{display:none!important}
+body .pss-mascot-widget.is-min .pss-chat-mini{display:block}
+@media(max-width:640px){body .pss-mascot-widget .pss-chat-mini{width:56px;height:56px}}
+@media(prefers-reduced-motion:reduce){body .pss-mascot-widget .pss-chat-mini{transition:none}body .pss-mascot-widget .pss-chat-mini:hover{transform:none}}
+@keyframes pssGentleBob{0%,100%{translate:0 0}50%{translate:0 -3px}}
+/* Keep Dan floating over the page at every width; only his scale changes. */
+@media(max-width:1199px){
+ .pss-mascot-widget{right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:205px}
+ .pss-mascot-art{width:190px;height:285px}
+ body .pss-mascot-widget #pssChatBtn .pss-chat-cta{width:195px}
+}
+@media(max-width:640px){
+ .pss-mascot-widget{right:max(6px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:150px}
+ .pss-mascot-art{width:140px;height:210px}
+ body .pss-mascot-widget #pssChatBtn .pss-chat-cta{width:146px;min-height:48px;margin-bottom:-3px;padding:8px 9px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.pss-mascot-art{animation:none!important}.pss-mascot-frame{transition:none!important}}
+@media print{.pss-mascot-widget{display:none!important}}
