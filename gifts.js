@@ -304,13 +304,19 @@
     const heading=document.createElement('summary');
     heading.textContent=i===10?'Choose your digital frame':listings[i]?'Download & personalize on Zazzle':'Ask about custom framing';
     const instructions=document.createElement('p');
-    instructions.textContent='Save the flat artwork below. The preview uses a reduced copy, up to 2,000 pixels. Borders, product shape and frame inscriptions are separate. Check resolution and crop before printing.';
+    instructions.textContent='Save the flat artwork below. The preview uses a reduced copy, up to 2,000 pixels. The PNG contains just your photo layout. Product borders, frame inscriptions and the card message are separate. Re-enter your message on the final design. Check resolution and crop before printing.';
+    if(i===4||i===8){
+      const reminder=document.createElement('p');
+      reminder.textContent='Keep your inscription separately. The card greeting or frame inscription is outside the downloaded photo area.';
+      ready.append(heading,reminder);
+    }
     const save=document.createElement('button');
     save.type='button';
     save.textContent='Download artwork';
     save.setAttribute('aria-label','Download artwork for '+items[i]);
     save.onclick=()=>{if(card.saveArtwork)card.saveArtwork()};
-    ready.append(heading,instructions,save);
+    if(!ready.contains(heading)) ready.append(heading);
+    ready.append(instructions,save);
     if(i===10)instructions.textContent='Save this image to load on a frame, or ask Dan about setup. Check the display size and file formats for your model.';
     const vendor=document.createElement('a');
     if(listings[i]){
