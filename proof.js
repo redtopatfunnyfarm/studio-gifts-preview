@@ -35,6 +35,11 @@
   let overflow=[];
   let versionTag='';
   let generation=0;
+  // Layout signoff belongs to this exact on-screen copy. It cannot authorize merchant checkout.
+  window.approvedBookLayout=()=>{
+    if(photoChange || !approved || !versionTag || preparing || snapshot().key!==previous)return '';
+    return versionTag;
+  };
   const ids = new WeakMap();
   let serial = 0;
   function snapshot() {
