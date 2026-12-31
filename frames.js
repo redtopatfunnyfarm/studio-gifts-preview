@@ -115,8 +115,6 @@
       const option=[picks[0],picks[1],picks.find(v=>v[0]==='Aura Walden'),picks.find(v=>v[1]===21.5)][n];
       if(!option)return;
       if(!selected.has(option) && selected.size>=3){
-        const reset=compareBox.querySelector('button');
-        reset.focus();
         compareBox.querySelector('[role=status]').textContent='Your comparison is full. Remove one frame to add another.';
         return;
       }

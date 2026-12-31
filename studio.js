@@ -4,6 +4,16 @@ const page = document.body.dataset.page;
 const query = new URLSearchParams(location.search);
 if (byId('upload')) {
   const picker = byId('upload');
+  const clear=document.createElement('button');
+  clear.type='button';
+  clear.id='clearLocal';
+  clear.textContent=page==='slideshows'?'Clear photos and audio':'Clear photos';
+  clear.onclick=()=>{
+    if(!confirm('Clear this tab and reopen the sample? Unsaved edits will be lost. Downloads and saved projects stay on your device or in your gallery.'))return;
+    document.querySelectorAll('input,textarea').forEach(field=>field.value='');
+    location.replace(location.pathname);
+  };
+  byId('sample').after(clear);
   const statusLine = byId('status');
   let onReady;
   let request = 0;
@@ -125,7 +135,17 @@ if(page==='songs'){
       field.parentElement.firstChild.textContent=byId('occasion').selectedIndex>=2&&neutral[index+1]?(index+1)+'. '+neutral[index+1]:originals[index];
     });
   }
-  byId('occasion').onchange=adapt;
+  let previous=byId('occasion').selectedIndex;
+  byId('occasion').onchange=event=>{
+    const occasion=event.target;
+    if(event.isTrusted && (previous>=2)!==(occasion.selectedIndex>=2) && fields.some(f=>f.value.trim()) &&
+       !confirm('Some questions will change. Keep your current answers and review them for this occasion?')){
+      occasion.selectedIndex=previous;
+      return;
+    }
+    previous=occasion.selectedIndex;
+    adapt();
+  };
   adapt();
   byId('clear').onclick=()=>{
     if(fields.some(f=>f.value)&&confirm('Clear all answers from this page?')) {
@@ -165,7 +185,10 @@ if(page==='gallery'){
   }
   byId('fav').onclick=()=>{only=!only;draw()};
   document.addEventListener('change',draw);
-  window.addEventListener('pageshow',()=>requestAnimationFrame(draw));
+  window.addEventListener('pageshow',event=>{
+    if(!event.persisted)cards.forEach(card=>card.querySelector('input').checked=false);
+    requestAnimationFrame(draw);
+  });
   draw();
 }
 if(page==='services'){
@@ -181,6 +204,14 @@ if(page==='services'){
   if(service.selectedIndex===8 && /^[0-9]$/.test(query.get('style')||'')){
     document.querySelector('textarea').value='I would like an estimate for a '+giftTypes[Number(query.get('style'))]+'.';
   }
+  let previous=service.selectedIndex;
+  service.addEventListener('change',()=>{
+    const note=document.querySelector('textarea');
+    if(note.value.trim()&&!confirm('Keep your existing message for this service? Choose Cancel to stay with your previous service.')){
+      service.selectedIndex=previous;
+    }
+    previous=service.selectedIndex;
+  });
   function draft(){
     byId('amount').hidden=service.selectedIndex!==3;
     const subject=service.value+(byId('amount').hidden?'':' '+byId('amount').querySelector('select').value);

@@ -211,17 +211,35 @@
       ctx.globalAlpha=effect==='fade'?progress:1;
       ctx.drawImage(image,(1280-w)/2+(effect==='slide'?(1-progress)*120:0),(720-h)/2,w,h);
       ctx.globalAlpha=1;
-      function line(value,y){
+      function line(value,top){
         if(!value)return;
         ctx.fillStyle='#121212cb';
-        ctx.fillRect(0,y-46,1280,68);
         ctx.font='36px Georgia';
+        const rows=[];
+        let row='';
+        for(const part of value.match(/\S+\s*|\s+/gu)||[]){
+          if(row && ctx.measureText(row+part).width>1200){
+            rows.push(row.trim());
+            row='';
+          }
+          for(const letter of part){
+            if(row && ctx.measureText(row+letter).width>1200){
+              rows.push(row.trim());
+              row='';
+            }
+            row+=letter;
+          }
+        }
+        if(row.trim())rows.push(row.trim());
+        const height=rows.length*44+20;
+        const startY=top?0:720-height;
+        ctx.fillRect(0,startY,1280,height);
         ctx.fillStyle='white';
         ctx.textAlign='center';
-        ctx.fillText(value,640,y,1200);
+        rows.forEach((text,i)=>ctx.fillText(text,640,startY+44+i*44));
       }
-      if(n===0)line(title,46);
-      line(caption,695);
+      if(n===0)line(title,true);
+      line(caption,false);
       note.textContent='Recording frame '+(n+1)+' of '+pages.length+' · '+Math.ceil(pages.length*seconds-elapsed)+' seconds remaining';
       requestAnimationFrame(paint);
     }

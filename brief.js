@@ -10,7 +10,7 @@
   section.className = 'brief-actions';
   section.innerHTML = `
     <h2>Continue another day</h2>
-    <p>Save a private draft on your own device, then open that file here to continue. Closing the tab clears unsaved work. Anyone with the file can read it.</p>
+    <p>Save a private draft on your own device, then open that file here to continue. On shared devices, clear this project before leaving. Anyone with the file can read it.</p>
     <button type="button" id="saveDraft">Save draft file</button>
     <label>Open a saved draft<input type="file" id="readDraft" accept=".json,application/json"></label>
     <p id="draftFeedback" role="status"></p>

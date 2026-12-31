@@ -79,6 +79,7 @@
   };
   const proof = get('proof');
   const photo = get('proofImage');
+  get('workCaption').addEventListener('focus',stop);
   function stop() {
     clearInterval(timer);
     timer = null;
@@ -96,6 +97,10 @@
     get('workCaption').value = captions.get(current) || '';
     get('proofCaption').textContent = covering ? '' : get('workCaption').value;
     get('workCaption').disabled = covering;
+    Array.from(get('sequence').children).forEach((button,i)=>{
+      const caption=captions.get(order[i]);
+      button.setAttribute('aria-label','Show photo '+(i+1)+(caption?' · '+caption:''));
+    });
     get('prior').disabled = covering || (!book && index === 0);
     get('after').disabled = !covering && index === count - 1;
     get('earlier').disabled = covering || index === 0;
@@ -147,6 +152,8 @@
     [order[index],order[next]] = [order[next],order[index]];
     index = next;
     arrange();
+    get('position').setAttribute('role','status');
+    get('position').textContent='Moved to '+get('position').textContent;
   }
   get('prior').onclick = () => moveTo(index - 1);
   get('after').onclick = () => moveTo(covering ? 0 : index + 1);

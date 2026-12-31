@@ -10,7 +10,7 @@
   const context = output.getContext('2d', {willReadFrequently:true});
   exports.insertAdjacentHTML('afterbegin', `<label>Version to save
     <select id="version"><option>Adjusted</option><option>Original preview</option></select></label>`);
-  save.textContent = 'Download photo';
+  save.textContent = 'Download preview';
   message.textContent = 'Save a local PNG copy, up to 2,000 pixels on its longest edge. Choose the downloaded file in Photo Gifts.';
   exports.insertAdjacentHTML('beforeend','<a href="gifts.html">Go to Photo Gifts →</a>');
 
@@ -165,6 +165,7 @@
         const distance=e.shiftKey?10:1;
         x=Math.min(width-1,Math.max(0,x+distance*((e.key==='ArrowRight')-(e.key==='ArrowLeft'))));
         y=Math.min(height-1,Math.max(0,y+distance*((e.key==='ArrowDown')-(e.key==='ArrowUp'))));
+        by('spotStatus').textContent='Brush at '+Math.round(100*x/width)+'% across and '+Math.round(100*y/height)+'% down.';
         mark();
       }
     };
