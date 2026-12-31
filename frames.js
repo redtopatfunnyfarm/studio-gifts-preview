@@ -62,7 +62,10 @@
   function refresh(){
     for(const row of choices)drawPhoto(row);
   }
-  by('cropFrame').onchange=by('rotateFrame').onchange=refresh;
+  by('cropFrame').onchange=by('rotateFrame').onchange=()=>{
+    refresh();
+    estimateLinks();
+  };
 
   function makeCard(row){
     const card=document.createElement('article');
@@ -161,6 +164,10 @@
     if(work.length)url.searchParams.set('setup',work.join(','));
     else url.searchParams.delete('setup');
     url.searchParams.set('hardware',supply.value);
+    if(choices.size){
+      url.searchParams.set('fit',by('cropFrame').checked?'fill':'fit');
+      url.searchParams.set('display',by('rotateFrame').checked?'upright':'wide');
+    }
     for(const dest of targetLinks)dest.href='services.html'+url.search;
   }
   for(const field of [...tasks,supply])field.onchange=estimateLinks;

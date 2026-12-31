@@ -249,6 +249,12 @@ if(page==='services'){
     const requested=(query.get('setup')||'').split(',').filter(key=>/^[0-2]$/.test(key));
     const pickup=models && /^[a-z0-9 .,&-]{1,175}$/i.test(models)?' for '+models:'';
     const items=[...new Set(requested)].map(key=>tasks[Number(key)]);
+    if(pickup){
+      if(query.get('fit')==='fill')items.push('Fill the screen and crop edges');
+      if(query.get('fit')==='fit')items.push('Show the entire photo');
+      if(query.get('display')==='upright')items.push('Use the frame upright');
+      if(query.get('display')==='wide')items.push('Use the frame horizontally');
+    }
     if(pickup || items.length || ownership){
       document.querySelector('textarea').value='Please quote setup'+pickup+'.'+(ownership?'\n\n'+ownership:'')+
         (items.length?'\n\n'+items.join('\n'):'')+'\n\nPlease list hardware, labor, travel and extras separately.';
