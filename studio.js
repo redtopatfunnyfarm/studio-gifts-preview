@@ -33,6 +33,7 @@ if (byId('upload')) {
   document.addEventListener('scan-edit',()=>{hasEdits=true});
   document.addEventListener('scan-reset',()=>{hasEdits=false});
   async function show(files) {
+    if(page==='frames')document.dispatchEvent(new Event('frame-opening'));
     if(movie && hasEdits && !confirm('Replace your slideshow photos? This clears the current order and captions.'))return;
     if(scan && hasEdits && !confirm('Replace this scan and clear your edits? Download a copy first if you want to keep them.'))return;
     if(scan){
@@ -118,6 +119,10 @@ if (byId('upload')) {
       }
       return;
     }
+    if(page==='frames'&&!images.length){
+      byId('status').textContent='Photo unavailable. Try JPEG, PNG or WebP up to 20 MB and 32 megapixels, or choose the sample.';
+      return;
+    }
     if (!images.length) {
       statusLine.textContent+=' Your last preview is still visible. Use the sample to clear it.';
     }
@@ -139,7 +144,7 @@ if (byId('upload')) {
       if(book)document.dispatchEvent(new Event('album-loaded'));
     }
   }
-  const selection=(query.get('selection')||'').split(',').filter(v=>/^[0-3]$/.test(v)).map(v=>samples[Number(v)]);
+  const selection=[...new Set((query.get('selection')||'').slice(0,127).split(',').filter(v=>/^[0-3]$/.test(v)))].map(v=>samples[Number(v)]);
   const sample = () => show(picker.multiple ? samples : [samples[Number(query.get('sample'))] || samples[0]]);
   window.photoReady = callback => { onReady = callback; if(selection.length && picker.multiple) show(selection); else sample() };
   picker.onchange = () => {
@@ -235,21 +240,36 @@ if(page==='services'){
   const service=byId('service');
   const i=['index','frames','home','gift','books','slideshows','songs','restore','gifts','gallery','studio'].indexOf(query.get('from'));
   service.selectedIndex=Math.max(i,0);
-  const models=query.get('models');
-  if(service.selectedIndex===1 && models && /^[a-z0-9 .,&-]{1,175}$/i.test(models)){
-    document.querySelector('textarea').value='Please quote setup for '+models+'.';
+  if(service.selectedIndex===1){
+    const tasks=['Load photos and test playback','Local home delivery','In-home setup'];
+    const models=query.get('models')||'';
+    const source=query.get('hardware');
+    const ownership=source==='own'?'I have a frame.':source==='source'?'Please source a frame for me.':
+      source==='both'?'Please compare supplying my own frame and having the Studio source one.':'';
+    const requested=(query.get('setup')||'').split(',').filter(key=>/^[0-2]$/.test(key));
+    const pickup=models && /^[a-z0-9 .,&-]{1,175}$/i.test(models)?' for '+models:'';
+    const items=[...new Set(requested)].map(key=>tasks[Number(key)]);
+    if(pickup || items.length || ownership){
+      document.querySelector('textarea').value='Please quote setup'+pickup+'.'+(ownership?'\n\n'+ownership:'')+
+        (items.length?'\n\n'+items.join('\n'):'')+'\n\nPlease list hardware, labor, travel and extras separately.';
+    }
   }
   const giftTypes=['coffee mug','classic T-shirt','jigsaw puzzle','framed photograph','personalized frame with an inscription','fleece blanket','sweatshirt','beach towel','holiday photo card','photo print'];
   if(service.selectedIndex===8 && /^[0-9]$/.test(query.get('style')||'')){
     document.querySelector('textarea').value='I would like an estimate for a '+giftTypes[Number(query.get('style'))]+'.';
   }
+  const note=document.querySelector('textarea');
+  const savedNotes=new Map();
   let previous=service.selectedIndex;
   service.addEventListener('change',()=>{
-    const note=document.querySelector('textarea');
-    if(note.value.trim()&&!confirm('Keep your existing message for this service? Choose Cancel to stay with your previous service.')){
-      service.selectedIndex=previous;
-    }
+    savedNotes.set(previous,note.value);
     previous=service.selectedIndex;
+    note.value=savedNotes.get(previous)||'';
+    if([...savedNotes.values()].some(t=>t.trim())){
+      document.getElementById('serviceNote').textContent=note.value?
+        'Your draft for this service is back. The email includes only the text above.':
+        'Your previous draft is held in this tab. Choose its service again to reopen it.';
+    }
   });
   function draft(){
     byId('amount').hidden=service.selectedIndex!==3;
