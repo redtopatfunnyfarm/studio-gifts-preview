@@ -169,6 +169,7 @@
           a.href=URL.createObjectURL(blob);
           a.download=items[index]+' - artwork.png';
           a.click();
+          card.querySelector('small').textContent='Artwork download requested. Check the crop and resolution with the printer.';
           setTimeout(()=>URL.revokeObjectURL(a.href),5000);
         });
       };

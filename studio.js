@@ -20,12 +20,25 @@ if (byId('upload')) {
   const samples = ['sample.webp','tree.webp','zoo.webp','water.webp'];
   let hasEdits=false;
   const book=page==='books';
-  if (book){
+  const scan=page==='restore';
+  const movie=page==='slideshows';
+  if (book||scan||movie){
     const mark=()=>{if(window.photos?.length)hasEdits=true};
-    document.addEventListener('input',e=>{if(e.target.closest('#tool,.book-review') && e.target.id!=='marginGuide')mark()});
+    document.addEventListener('input',e=>{
+      if(scan && ['brush','tint','radius','divide'].includes(e.target.id))return;
+      if(e.target.closest('#tool,.book-review') && e.target.id!=='marginGuide')mark();
+    });
     document.addEventListener('click',e=>{if(['earlier','later'].includes(e.target.id))mark()});
   }
+  document.addEventListener('scan-edit',()=>{hasEdits=true});
+  document.addEventListener('scan-reset',()=>{hasEdits=false});
   async function show(files) {
+    if(movie && hasEdits && !confirm('Replace your slideshow photos? This clears the current order and captions.'))return;
+    if(scan && hasEdits && !confirm('Replace this scan and clear your edits? Download a copy first if you want to keep them.'))return;
+    if(scan){
+      document.dispatchEvent(new Event('scan-opening'));
+      byId('tool').inert=true;
+    }
     if (book && hasEdits && !confirm('Replace all album photos and start over? Your title, captions, design and approval will be cleared.'))return;
     if (book){
       byId('tool').inert=true;
@@ -48,14 +61,23 @@ if (byId('upload')) {
       img.src = localURL;
       try {
         await img.decode();
+        if(scan && Math.max(img.naturalWidth,img.naturalHeight)>16384){
+          skipped++;
+          continue;
+        }
         if (img.width * img.height > 32000000) {skipped++; continue}
         if (!sample) {
           const canvas = document.createElement('canvas');
+          if(scan){
+            img.scanFile=file;
+            img.scanWidth=img.naturalWidth;
+            img.scanHeight=img.naturalHeight;
+          }
           const ratio = Math.min(1,2000 / Math.max(img.width,img.height));
-          canvas.width = Math.round(img.width*ratio);
-          canvas.height = Math.round(img.height*ratio);
+          canvas.width = Math.max(1,Math.round(img.width*ratio));
+          canvas.height = Math.max(1,Math.round(img.height*ratio));
           canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-          img.src = canvas.toDataURL('image/webp',0.94);
+          img.src = img.scanFile ? canvas.toDataURL('image/png') : canvas.toDataURL('image/webp',0.94);
           await img.decode();
         }
         images.push(img);
@@ -80,6 +102,22 @@ if (byId('upload')) {
       }
       return;
     }
+    if(scan && !images.length){
+      statusLine.textContent='Could not open that scan. Choose JPEG, PNG or WebP up to 20 MB, 32 megapixels and 16,384 pixels per side.';
+      if(window.photos?.length){
+        const recover=document.createElement('button');
+        recover.type='button';
+        recover.textContent='Keep editing previous scan';
+        recover.onclick=()=>{
+          byId('tool').inert=false;
+          document.dispatchEvent(new Event('scan-resume'));
+          statusLine.textContent='Previous scan reopened.';
+          picker.focus();
+        };
+        statusLine.append(' ',recover);
+      }
+      return;
+    }
     if (!images.length) {
       statusLine.textContent+=' Your last preview is still visible. Use the sample to clear it.';
     }
@@ -95,6 +133,7 @@ if (byId('upload')) {
         }
         if(byId('marginGuide'))byId('marginGuide').checked=false;
       }
+      hasEdits=false;
       window.photos = images;
       onReady(images[0]);
       if(book)document.dispatchEvent(new Event('album-loaded'));

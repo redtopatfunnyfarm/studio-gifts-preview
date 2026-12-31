@@ -32,16 +32,10 @@
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if(page==='restore'){
-    action.textContent='Save adjusted preview';
-    note.textContent='JPEG · up to 2,000 pixels on the long edge. The original stays on your device.';
-    action.onclick=()=>{
-      const img=element('tool').querySelector('.compare-photo img:last-of-type');
-      canvas.width=img.naturalWidth;
-      canvas.height=img.naturalHeight;
-      ctx.filter=img.style.filter;
-      ctx.drawImage(img,0,0);
-      canvas.toBlob(blob=>save(blob,'Adjusted-scan.jpg'),'image/jpeg',0.95);
-    };
+    // The scan editor enables the PNG action once a valid image and its controls are ready.
+    action.disabled=true;
+    action.textContent='Download PNG';
+    note.textContent='Loading the photo editor…';
     return;
   }
   if(page==='books'){
@@ -127,6 +121,7 @@
   action.onclick=async()=>{
     if(!window.proofPages || action.getAttribute('aria-disabled')==='true') return;
     if(address&&!consent.checked){hint.textContent='Confirm that you have the rights to use the song first.';consent.focus();return}
+    note.textContent='Starting the recording. Keep this tab open and visible.';
     player.pause();
     const pages=window.proofPages();
     const seconds=Number(element('timing').value);

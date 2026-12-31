@@ -9,11 +9,25 @@
   const output = document.createElement('canvas');
   const context = output.getContext('2d', {willReadFrequently:true});
   exports.insertAdjacentHTML('afterbegin', `<label>Version to save
-    <select id="version"><option>Adjusted</option><option>Original preview</option></select></label>`);
-  save.textContent = 'Download preview';
-  message.textContent = 'Save a local PNG copy, up to 2,000 pixels on its longest edge. Choose the downloaded file in Photo Gifts.';
+    <select id="version"><option>Adjusted</option><option>Unedited photo</option></select></label>`);
+  exports.insertAdjacentHTML('afterbegin','<label>Image size<select id="scanSize"><option>Full size</option><option>Sharing size</option></select></label>');
+  save.textContent='Download PNG';
+  save.disabled=true;
+  message.setAttribute('role','status');
+  message.textContent='Opening your scan…';
   exports.insertAdjacentHTML('beforeend','<a href="gifts.html">Go to Photo Gifts →</a>');
 
+  let generation=0;
+  document.addEventListener('scan-opening',()=>{
+    generation++;
+    save.disabled=true;
+    message.textContent='Opening a new scan. Downloads paused.';
+  });
+  document.addEventListener('scan-resume',()=>{
+    save.disabled=false;
+    by('scanSize').disabled=by('version').disabled=false;
+    message.textContent='The previous scan is ready again.';
+  });
   function install(){
     const [original,adjusted] = tool.querySelectorAll('.compare-photo img');
     const photo=window.photos?.[0];
@@ -31,7 +45,8 @@
       <p id="brushHelp">Tap a speck or drag over a fine scratch to blend nearby pixels. For keyboard editing, focus the picture, use arrow keys to aim and press Space to apply. Hold Shift to move farther.</p>
       <label>Brush<select id="brush"><option>Blend a spot</option><option>Tint a region</option></select></label>
       <label id="tintPick" hidden>Tint color<input id="tint" type="color" value="#b57355"></label>
-      <label>Brush radius in pixels<input id="radius" type="range" min="1" max="38" value="7"></label>
+      <label>Brush radius in preview pixels<input id="radius" type="range" min="1" max="38" value="7"></label>
+      <p>Use short strokes. A stroke stops after 250 brush marks. Undo keeps up to 15 recent strokes, depending on their size.</p>
       <button id="undoSpot" type="button" disabled>Undo stroke</button>
       <p id="spotStatus" role="status">Open the image for a closer look with your browser zoom.</p>
     </details>`);
@@ -48,37 +63,75 @@
     base.width=width;
     base.height=height;
     const pixels=base.getContext('2d',{willReadFrequently:true});
+    const sourceWidth=photo.scanWidth||width, sourceHeight=photo.scanHeight||height;
     const undo=[];
+    let historyBytes=0;
+    const maxHistory=16*1024*1024;
+    const byteSize=stroke=>stroke.reduce((total,patch)=>total+patch.old.data.byteLength,0);
+    // Keep the small stroke geometry after the undo snapshots expire.
+    const marks=[];
+    const size=by('scanSize');
+    size.selectedIndex=sourceWidth*sourceHeight>16000000 && width*height<sourceWidth*sourceHeight ? 1 : 0;
+    size.options[0].textContent='Full size · '+sourceWidth+' × '+sourceHeight+' px';
+    size.options[1].textContent='Sharing size · '+width+' × '+height+' px';
+    size.options[1].disabled=width===sourceWidth && height===sourceHeight;
+    save.disabled=false;
+    function describe(){
+      const dimensions=size.selectedIndex?width+' × '+height:sourceWidth+' × '+sourceHeight;
+      const guidance=size.options[1].disabled?'Choose the saved PNG in Photo Gifts.':
+        'Use full size for prints. To make a gift, download the sharing copy and select it in Photo Gifts.';
+      message.textContent=(size.selectedIndex?'Sharing copy':'Full size')+' · '+dimensions+' px. '+guidance+
+        ' PNG copies omit embedded location data.';
+    }
+    size.onchange=by('version').onchange=describe;
+    describe();
     let current=null, raf=0, x=Math.floor(width/2), y=Math.floor(height/2);
     const fresh=()=>{
       pixels.clearRect(0,0,width,height);
       pixels.drawImage(photo,0,0);
       undo.length=0;
+      historyBytes=0;
+      marks.length=0;
+      current=null;
       by('undoSpot').disabled=true;
     };
     fresh();
     by('version').selectedIndex=0;
-    function paint(){
-      raf=0;
-      const neutral = ["light","tones","vivid"].every(id=>by(id).value==="100") && by("warm").value==="0";
-      context.filter = neutral ? "none" : `brightness(${by('light').value}%) contrast(${by('tones').value}%) saturate(${by('vivid').value}%) sepia(${by('warm').value}%)`;
-      context.clearRect(0,0,width,height);
-      context.drawImage(neutral && !undo.length && !current ? photo : base,0,0);
-      const amount=Number(by('sharp').value)/100;
-      if (amount) {
-        const data=context.getImageData(0,0,width,height);
-        const src=data.data.slice(), dest=data.data;
-        for(let row=1;row<height-1;row++) {
-          for(let col=1;col<width-1;col++) {
-            const start=(row*width+col)*4;
-            for(let k=start;k<start+3;k++){
-              const average=(src[k-4]+src[k+4]+src[k-width*4]+src[k+width*4])/4;
-              dest[k]=src[k]+amount*(src[k]-average);
+    function colorFilter(){
+      const unchanged=['light','tones','vivid'].every(id=>by(id).value==='100') && by('warm').value==='0';
+      return unchanged ? "none" : `brightness(${by('light').value}%) contrast(${by('tones').value}%) saturate(${by('vivid').value}%) sepia(${by('warm').value}%)`;
+    }
+    // Carry the last untouched source row across strips, including after a sharpened row was written.
+    function sharpen(ctx,amount){
+      const {width:w,height:h}=ctx.canvas;
+      if(!amount||w<3||h<3)return;
+      const stride=w*4;
+      const rows=Math.max(1,Math.floor(262144/w));
+      let last;
+      for(let top=1;top<h-1;top+=rows){
+        const count=Math.min(rows,h-top-1);
+        const part=ctx.getImageData(0,top-1,w,count+2);
+        const src=part.data.slice();
+        if(last)src.set(last);
+        last=src.slice(count*stride,(count+1)*stride);
+        for(let row=1;row<=count;row++){
+          for(let col=1;col<w-1;col++){
+            const pixel=row*stride+col*4;
+            for(let k=pixel;k<pixel+3;k++){
+              const avg=(src[k-4]+src[k+4]+src[k-stride]+src[k+stride])/4;
+              part.data[k]=src[k]+amount*(src[k]-avg);
             }
           }
         }
-        context.putImageData(data,0,0);
+        ctx.putImageData(part,0,top-1,0,1,w,count);
       }
+    }
+    function paint(){
+      raf=0;
+      context.filter = colorFilter();
+      context.clearRect(0,0,width,height);
+      context.drawImage(!marks.length ? photo : base,0,0);
+      sharpen(context,Number(by('sharp').value)/100);
       adjusted.style.filter='none';
       adjusted.src=output.toDataURL('image/webp',.94);
     }
@@ -94,16 +147,16 @@
       pointer.style.left=(box.width/2+(x+.5-width/2)*scale)+'px';
       pointer.style.top=(box.height/2+(y+.5-height/2)*scale)+'px';
     }
-    function stamp(){
-      const r=Number(by('radius').value);
+    function applyBrush(ctx,stroke,remember){
+      const {width:w0,height:h0}=ctx.canvas;
+      const x=Math.floor((stroke.x+.5)*w0/width), y=Math.floor((stroke.y+.5)*h0/height);
+      const r=Math.max(1,Math.round(stroke.radius*Math.max(w0/width,h0/height)));
       const left=Math.max(0,x-r), top=Math.max(0,y-r);
-      const w=Math.min(width,x+r+1)-left,h=Math.min(height,y+r+1)-top;
-      const block=pixels.getImageData(left,top,w,h);
+      const w=Math.min(w0,x+r+1)-left,h=Math.min(h0,y+r+1)-top;
+      const block=ctx.getImageData(left,top,w,h);
       const data=block.data;
-      current.push({left,top,old:new ImageData(data.slice(),w,h)});
-      const tint=by('brush').selectedIndex===1;
-
-      const color=[1,3,5].map(i=>parseInt(by('tint').value.slice(i,i+2),16));
+      if(remember)current.push({left,top,old:new ImageData(data.slice(),w,h)});
+      const {tint,color}=stroke;
       const mean=.299*color[0]+.587*color[1]+.114*color[2];
       const border=[0,0,0];
       let n=0;
@@ -114,6 +167,7 @@
           for(let c=0;c<3;c++)border[c]+=data[k+c];
         }
       }
+      if(!n&&!tint)return;
       for(let j=0;j<h;j++)for(let i=0;i<w;i++){
         const k=4*(j*w+i);
         const factor=Math.min(1,Math.max(0,(1-Math.hypot(left+i-x,top+j-y)/r)*3));
@@ -123,20 +177,34 @@
           data[k+c]+=(value-data[k+c])*factor;
         }
       }
-      pixels.putImageData(block,left,top);
+      ctx.putImageData(block,left,top);
+    }
+    function stamp(){
+      // Avoid keeping a partial drag in memory after the previous pointer went away.
+      if(!current)return;
+      const stroke={x,y,radius:Number(by('radius').value),tint:by('brush').selectedIndex===1,
+        color:[1,3,5].map(i=>parseInt(by('tint').value.slice(i,i+2),16))};
+      applyBrush(pixels,stroke,true);
+      marks.push(stroke);
+      document.dispatchEvent(new Event('scan-edit'));
       refresh();
     }
     function finish(){
-      if(!current?.length)return;
+      if(!current?.length){current=null;return}
       undo.push(current);
-      if(undo.length>15)undo.shift();
+      historyBytes+=byteSize(current);
+      while(undo.length>15 || historyBytes>maxHistory)historyBytes-=byteSize(undo.shift());
+      const limited=current.length>=250;
       current=null;
-      by('undoSpot').disabled=false;
-      by('spotStatus').textContent='Applied. You can undo the last '+undo.length+' strokes.';
+      by('undoSpot').disabled=!undo.length;
+      by('spotStatus').textContent=(limited?'Stroke limit reached. Lift and start another stroke. ':'Applied. ')+
+        'Undo available for '+undo.length+(undo.length===1?' stroke.':' strokes.');
     }
     by('undoSpot').onclick=()=>{
       const stroke=undo.pop();
       if(!stroke)return;
+      historyBytes-=byteSize(stroke);
+      marks.length-=stroke.length;
       for(const patch of stroke.reverse())pixels.putImageData(patch.old,patch.left,patch.top);
       by('undoSpot').disabled=!undo.length;
       by('spotStatus').textContent='Stroke removed.';
@@ -156,6 +224,7 @@
     frame.onkeydown=e=>{
       if(!details.open)return;
       if(e.key===' '||e.key==='Enter'){
+        if(e.repeat||current){e.preventDefault();return}
         e.preventDefault();
         current=[];
         stamp();
@@ -180,6 +249,7 @@
     }
     frame.onpointerdown=e=>{
       if(!details.open||!e.isPrimary||!aim(e))return;
+      finish();
       current=[];
       frame.setPointerCapture(e.pointerId);
       stamp();
@@ -187,7 +257,11 @@
     frame.onpointermove=e=>{
       if(!details.open||!e.isPrimary)return;
       const startX=x,startY=y;
-      if(!aim(e)||!current||current.length>=250)return;
+      if(!aim(e)||!current)return;
+      if(current.length>=250){
+        by('spotStatus').textContent='Stroke limit reached. Lift and start another stroke.';
+        return;
+      }
       const endX=x,endY=y;
       const steps=Math.max(1,Math.ceil(Math.hypot(endX-startX,endY-startY)/Number(by('radius').value)));
       for(let i=1;i<=steps&&current.length<250;i++){
@@ -225,25 +299,98 @@
       by('sharp').value=0;
       by('spotStatus').textContent='All edits cleared.';
       by('sharp').dispatchEvent(new Event('input',{bubbles:true}));
+      document.dispatchEvent(new Event('scan-reset'));
     });
-    save.onclick=()=>{
-      if(raf)cancelAnimationFrame(raf); paint();
-      const useOriginal=by('version').selectedIndex===1;
-      const resetCopy = !undo.length && !current && ['light','tones','vivid'].every(id=>by(id).value==='100') && by('warm').value==='0' && by('sharp').value==='0';
-      const copy=useOriginal||resetCopy?document.createElement('canvas'):output;
-      if(useOriginal||resetCopy){
-        copy.width=width;
-        copy.height=height;
-        copy.getContext('2d').drawImage(photo,0,0);
+    tool.inert=false;
+    size.disabled=by('version').disabled=false;
+    save.onclick=async()=>{
+      if(save.disabled||window.photos?.[0]!==photo)return;
+      finish();
+      if(raf)cancelAnimationFrame(raf);
+      paint();
+      const unedited=by('version').selectedIndex===1;
+      const full=size.selectedIndex===0;
+      const copy=document.createElement('canvas');
+      const raw=new Image();
+      let url;
+      const ticket=generation;
+      const restoreFocus=document.activeElement===save;
+      const active=()=>ticket===generation && frame.isConnected && window.photos?.[0]===photo;
+      save.disabled=true;
+      tool.inert=true;
+      size.disabled=by('version').disabled=true;
+      message.textContent='Preparing your '+(full?'full-size':'sharing')+' PNG…';
+      try{
+        if(full && photo.scanFile){
+          url=URL.createObjectURL(photo.scanFile);
+          raw.src=url;
+          await raw.decode();
+          if(!active())return;
+          if(raw.naturalWidth!==sourceWidth||raw.naturalHeight!==sourceHeight)throw Error();
+        }
+        copy.width=full?sourceWidth:width;
+        copy.height=full?sourceHeight:height;
+        const ctx=copy.getContext('2d',{willReadFrequently:true});
+        if(!ctx)throw Error();
+        const source=url?raw:photo;
+        if(!full && !unedited)ctx.drawImage(output,0,0);
+        else{
+          ctx.drawImage(source,0,0);
+          if(url){
+            raw.removeAttribute('src');
+            URL.revokeObjectURL(url);
+            url=null;
+          }
+          if(!unedited){
+            for(let i=0;i<marks.length;i++){
+              applyBrush(ctx,marks[i],false);
+              if(i%32===31){
+                await new Promise(done=>setTimeout(done,0));
+                if(!active())return;
+              }
+            }
+            const filter=colorFilter();
+            if(filter!=='none'){
+              // All filters here are pixel-local. Bound temporary surfaces even for large scans.
+              const strip=document.createElement('canvas');
+              strip.width=copy.width;
+              strip.height=Math.min(256,copy.height);
+              const band=strip.getContext('2d');
+              if(!band || !('filter' in band))throw Error();
+              band.filter=filter;
+              for(let row=0;row<copy.height;row+=strip.height){
+                const count=Math.min(strip.height,copy.height-row);
+                band.clearRect(0,0,strip.width,strip.height);
+                band.drawImage(copy,0,row,strip.width,count,0,0,strip.width,count);
+                ctx.putImageData(band.getImageData(0,0,strip.width,count),0,row);
+              }
+              strip.width=0;
+            }
+            sharpen(ctx,Number(by('sharp').value)/100);
+          }
+        }
+        const blob=await new Promise(resolve=>copy.toBlob(resolve,'image/png'));
+        if(!active())return;
+        if(!blob)throw Error();
+        const link=document.createElement('a');
+        const address=URL.createObjectURL(blob);
+        link.href=address;
+        link.download=(unedited?'Unedited':'Adjusted')+(full?'-scan':'-sharing')+'.png';
+        link.click();
+        message.textContent='Download requested · '+link.download+' · '+copy.width+' × '+copy.height+' pixels.';
+        setTimeout(()=>URL.revokeObjectURL(address),60000);
+      }catch{
+        if(active())message.textContent='Could not save this size. Try a sharing copy or choose a smaller scan.';
+      }finally{
+        if(url)URL.revokeObjectURL(url);
+        copy.width=0;
+        if(active()){
+          save.disabled=false;
+          tool.inert=false;
+          size.disabled=by('version').disabled=false;
+          if(restoreFocus && document.activeElement===document.body)save.focus({preventScroll:true});
+        }
       }
-      copy.toBlob(blob=>{
-        if(!blob){message.textContent='Save failed. Try a smaller image.';return}
-        const a=document.createElement('a');
-        a.href=URL.createObjectURL(blob);
-        a.download=useOriginal?'Original-preview.png':'Adjusted-scan.png';
-        a.click();
-        setTimeout(()=>URL.revokeObjectURL(a.href),6000);
-      });
     };
     paint();
   }
