@@ -170,6 +170,7 @@
   window.photoReady(image => {
     stop();
     captions.clear();
+    if(book) covering=true;
     const incoming = window.photos?.length ? window.photos : [image];
     order = order.filter(item => incoming.includes(item));
     for (const item of incoming) if (!order.includes(item)) order.push(item);

@@ -14,34 +14,87 @@
 .book-review input {width:20px;height:20px;vertical-align:middle}
 .book-review #proofState {font-weight:650}
 .book-review button:disabled {opacity:.75}
-.album-page.guides::after {
+
+/* Ratios are based on the finished page itself. They remain identical in the browser and PDF. */
+#proof.album-page, #paperProof.review-copy .proof-sheet {
+  container-type:inline-size;
+  position:relative;
+  display:block;
+  padding:0;
+  border:0;
+  overflow:hidden;
+  isolation:isolate;
+}
+#proof.album-page img,#paperProof.review-copy .proof-sheet img {
+  position:absolute;
+  inset:auto;
+  left:var(--image-left);
+  top:var(--image-top);
+  width:var(--image-width);
+  height:var(--image-height);
+  max-width:none;
+  max-height:none;
+  display:block;
+  padding:0;
+  margin:0;
+  border:0;
+  object-position:50% 50%;
+}
+#proof.album-page.show-cover img, #paperProof.review-copy .print-cover img {
+  outline:0.46cqw solid ivory;
+}
+#proof.album-page #proofTitle:not(:empty),
+#proof.album-page #proofCaption:not(:empty),
+#paperProof.review-copy .proof-sheet :is(h2,figcaption,small) {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  left:var(--image-left);
+  width:var(--image-width);
+  top:var(--caption-start);
+  height:var(--caption-height);
+  color:#28352b;
+  font:normal 1.86cqw/1.15 Georgia,serif;
+  text-align:center;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  margin:0;
+  padding:0;
+  overflow:hidden;
+}
+#proof.album-page #proofTitle:not(:empty),#paperProof.review-copy .proof-sheet h2 {
+  top:var(--heading-start);
+  height:var(--heading-height);
+  font-size:2.8cqw;
+  color:#fff9e6;
+}
+#paperProof.review-copy .proof-sheet small {
+  top:var(--label-start);
+  height:2.9%;
+  font:normal 1.25cqw/1 system-ui;
+}
+#paperProof.review-copy .print-cover small {color:#fff9e6}
+.album-page.guides::after{
   content:"";position:absolute;pointer-events:none;
-  inset:3.125% 3.125% 3.125% 6.25%;
-  border:2px dashed #9c381e;
+  inset:var(--safe-top) var(--safe-edge) var(--safe-top) var(--safe-inside);
+  border:2px dashed #93371b;
   box-shadow:0 0 0 1px white;
 }
-.album-page.guides.left-page::after {inset-inline:3.125% 6.25%}
+.album-page.guides.verso::after {inset-inline:var(--safe-edge) var(--safe-inside)}
 @media print {
+  html:has(#paperProof),body:has(#paperProof) {margin:0!important;padding:0!important;width:100%!important;background:white}
   #paperProof.review-copy .proof-sheet {
-    width:min(92vw,92vh * .8);
-    display:flex;
-    flex-direction:column;
-    gap:2%;
-    justify-content:center;
-    margin:0 auto;
-    align-items:center;
-    padding:5%;
-    text-align:center;
+    width:var(--sheet-width);
+    height:var(--sheet-height);
+    margin:0;
     break-inside:avoid;
-    border:1px solid #c5bda9;
-    overflow-wrap:anywhere;
+    background:#fffdf5;
     print-color-adjust:exact;
     -webkit-print-color-adjust:exact;
   }
   #paperProof.review-copy figure {break-before:page}
-  #paperProof.review-copy .proof-sheet img {width:100%;height:0;flex:1;min-height:0}
-  #paperProof.review-copy h2 {font:22pt Georgia;margin:0}
-  #paperProof.review-copy .print-cover {color:white}
-  #paperProof.review-copy figcaption {font-size:14pt}
-  #paperProof.review-copy small {font:9pt system-ui}
 }
+
+.print-fit {position:fixed;left:-2200px;top:0;overflow:hidden;visibility:hidden;pointer-events:none;contain:layout paint}
+.print-fit div {display:grid;place-items:center;font:normal 16px/1.15 Georgia,serif;overflow-wrap:anywhere;white-space:pre-wrap;padding:0}
+#proofSign:focus-visible,#reviewNext:focus-visible{outline:4px solid #176bb3;outline-offset:4px}

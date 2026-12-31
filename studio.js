@@ -8,7 +8,20 @@ if (byId('upload')) {
   let onReady;
   let request = 0;
   const samples = ['sample.webp','tree.webp','zoo.webp','water.webp'];
+  let hasEdits=false;
+  const book=page==='books';
+  if (book){
+    const mark=()=>{if(window.photos?.length)hasEdits=true};
+    document.addEventListener('input',e=>{if(e.target.closest('#tool,.book-review') && e.target.id!=='marginGuide')mark()});
+    document.addEventListener('click',e=>{if(['earlier','later'].includes(e.target.id))mark()});
+  }
   async function show(files) {
+    if (book && hasEdits && !confirm('Replace all album photos and start over? Your title, captions, design and approval will be cleared.'))return;
+    if (book){
+      byId('tool').inert=true;
+      byId('tool').hidden=true;
+      document.dispatchEvent(new Event('album-loading'));
+    }
     const token = ++request;
     statusLine.textContent = 'Opening photos…';
     const images = [];
@@ -40,12 +53,41 @@ if (byId('upload')) {
     }
     if (token !== request) return;
     statusLine.textContent = skipped ? 'Skipped '+skipped+' files. Choose JPEG, PNG or WebP under 20 MB and 32 megapixels.' : (typeof files[0]==='string'?'Sample':'Your selection')+' · '+images.length+' on this device';
+    if (book && !images.length){
+      statusLine.textContent=files.length?'No new photos opened. Choose JPEG, PNG or WebP.':'Choose one to 30 photos.';
+      if(window.photos?.length){
+        const resume=document.createElement('button');
+        resume.type='button';
+        resume.textContent='Reopen previous album';
+        resume.onclick=()=>{
+          byId('tool').hidden=false;
+          byId('tool').inert=false;
+          document.dispatchEvent(new Event('album-loaded'));
+          statusLine.textContent='Previous album reopened. Review before approving again.';
+          picker.focus();
+        };
+        statusLine.append(' ',resume);
+      }
+      return;
+    }
     if (!images.length) {
       statusLine.textContent+=' Your last preview is still visible. Use the sample to clear it.';
     }
     if (images.length) {
+      if (book) {
+        hasEdits=false;
+        byId('tool').hidden=false;
+        byId('tool').inert=false;
+        for(const id of ['workTitle','workCaption','binding','cover','layout','bookShape']){
+          const el=byId(id);
+          if(el.tagName==='SELECT') el.selectedIndex=0;
+          else el.value=el.defaultValue;
+        }
+        if(byId('marginGuide'))byId('marginGuide').checked=false;
+      }
       window.photos = images;
       onReady(images[0]);
+      if(book)document.dispatchEvent(new Event('album-loaded'));
     }
   }
   const selection=(query.get('selection')||'').split(',').filter(v=>/^[0-3]$/.test(v)).map(v=>samples[Number(v)]);
@@ -54,7 +96,8 @@ if (byId('upload')) {
   picker.onchange = () => {
     const files = Array.from(picker.files);
     picker.value = '';
-    if (files.length > 30) statusLine.textContent='Choose up to 30 photos per preview.';
+    if (files.length > 30 && book)show([]);
+    else if (files.length > 30) statusLine.textContent='Choose up to 30 photos per preview.';
     else if (files.length) show(files);
   };
   byId('sample').onclick = sample;
