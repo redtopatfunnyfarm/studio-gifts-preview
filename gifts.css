@@ -31,3 +31,8 @@
 #arrange input[type=range]{width:100%}
 #arrange summary{padding:10px 0;font-size:20px}
 #arrange #reset-slot{align-self:end}
+
+.gift-order{border-top:1px solid #d7cebe;margin-top:12px}
+.gift-order summary{padding:12px 0;font:600 17px system-ui}
+.gift-order a{display:block;padding:12px 0;font-weight:650}
+.gift-order p{font-size:16px}

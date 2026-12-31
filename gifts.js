@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const root = document.getElementById('tool');
-  const items = ['Coffee mug', 'Classic T-shirt', 'Jigsaw puzzle', 'Framed print', 'Personalized frame', 'Fleece blanket', 'Crewneck sweatshirt', 'Beach towel', 'Folding card', 'Photo print', 'Digital frame'];
+  const items = ['Coffee mug', 'Classic T-shirt', 'Jigsaw puzzle', 'Framed print', 'Personalized frame', 'Fleece blanket', 'Sweatshirt', 'Beach towel', 'Holiday photo card', 'Photo print', 'Digital frame'];
   root.innerHTML = `
     <div class="gift-panel">
       <fieldset><legend>Photo layout</legend>
@@ -55,6 +55,7 @@
       <form method="dialog"><button>Close preview</button></form>
       <img alt="">
     </dialog>`;
+  const listings=["https://www.zazzle.com/sage_botanical_home_portrait_coffee_mug-256808123774210344","https://www.zazzle.com/sage_botanical_home_portrait_t_shirt-256221307467714222","https://www.zazzle.com/sage_botanical_home_portrait_jigsaw_puzzle-256957157283004228",null,null,"https://www.zazzle.com/sage_botanical_home_portrait_fleece_blanket-256520403527268742","https://www.zazzle.com/sage_botanical_home_portrait_sweatshirt-256879399842817134","https://www.zazzle.com/sage_botanical_home_portrait_beach_towel-256801028807899767","https://www.zazzle.com/holiday_photo_card_your_home-256687534454098690","https://www.zazzle.com/photo_print_your_home-256197133820491656",null];
   const cards = Array.from(root.querySelectorAll('article'));
   const dialog = root.querySelector('dialog');
   const find = id => root.querySelector('#'+id);
@@ -70,7 +71,7 @@
   find('reset-slot').onclick=()=>{Object.assign(current(),defaults());syncSlot();update()};
   function draw(card, index) {
     if (!source) return;
-    const ctx=card.querySelector('canvas').getContext('2d');
+    let ctx=card.querySelector('canvas').getContext('2d');
     const [fill,x,y]=card.querySelectorAll('input');
     const collage = root.querySelector('input[value=collage]').checked;
     const photos=[source,...others];
@@ -118,7 +119,7 @@
       ctx.drawImage(image,-iw*scale/2,-ih*scale/2,iw*scale,ih*scale);
       ctx.restore();
     }
-    function artwork(left,top,w,h){
+    function compose(left,top,w,h){
       if(!collage) return photo(left,top,w,h,0);
       ctx.save();
       const color=find('mat').value;
@@ -144,6 +145,33 @@
         ctx.fillText(text,left+w/2,top+h-border-reserve/2,w-2*border);
       }
       ctx.restore();
+    }
+    // Both the illustration and standalone artwork use exactly the same crop and layout.
+    function artwork(left,top,w,h){
+      compose(left,top,w,h);
+      card.saveArtwork=()=>{
+        const output=document.createElement('canvas');
+        const ratio=Math.min(2000/Math.max(w,h),12);
+        output.width=Math.round(w*ratio);
+        output.height=Math.round(h*ratio);
+        const target=output.getContext('2d');
+        const original=ctx;
+        try{
+          ctx=target;
+          ctx.setTransform(output.width/w,0,0,output.height/h,0,0);
+          ctx.fillStyle='#ffffff';
+          ctx.fillRect(0,0,w,h);
+          compose(0,0,w,h);
+        }finally{ctx=original}
+        output.toBlob(blob=>{
+          if(!blob){card.querySelector('small').textContent='Could not export. Try a smaller photo.';return}
+          const a=document.createElement('a');
+          a.href=URL.createObjectURL(blob);
+          a.download=items[index]+' - artwork.png';
+          a.click();
+          setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+        });
+      };
     }
     if(index===0){
       shape(new Path2D('M305 100 C446 58 407 261 302 262 L303 233 C381 231 392 105 308 130Z'),'#fffefa');
@@ -271,6 +299,41 @@
     cards.forEach(draw);
   }
   cards.forEach((card,i)=>{
+    const ready=document.createElement('details');
+    ready.className='gift-order';
+    const heading=document.createElement('summary');
+    heading.textContent=i===10?'Choose your digital frame':listings[i]?'Download & personalize on Zazzle':'Ask about custom framing';
+    const instructions=document.createElement('p');
+    instructions.textContent='Save the flat artwork below. The preview uses a reduced copy, up to 2,000 pixels. Borders, product shape and frame inscriptions are separate. Check resolution and crop before printing.';
+    const save=document.createElement('button');
+    save.type='button';
+    save.textContent='Download artwork';
+    save.setAttribute('aria-label','Download artwork for '+items[i]);
+    save.onclick=()=>{if(card.saveArtwork)card.saveArtwork()};
+    ready.append(heading,instructions,save);
+    if(i===10)instructions.textContent='Save this image to load on a frame, or ask Dan about setup. Check the display size and file formats for your model.';
+    const vendor=document.createElement('a');
+    if(listings[i]){
+      const details=document.createElement('p');
+      details.textContent='Zazzle opens a separate sample design originally created for houses. Replace its image with your saved artwork using Personalize. Some templates add a botanical border or text. Clear any sample words. Review borders, wording, size and the cart before paying. Zazzle handles prices, payment and shipping. Only photos you personally select there go to Zazzle. Template availability may change.';
+      ready.append(details);
+      vendor.href=listings[i];
+      vendor.target='_blank';
+      vendor.rel='noopener noreferrer';
+      vendor.referrerPolicy='no-referrer';
+      vendor.textContent='Open '+items[i]+' template at Zazzle ↗';
+    }else{
+      vendor.href=i===10?'frames.html':'services.html?from=gifts&style='+String(i);
+      vendor.textContent=i===10?'Compare digital frames':'Request a framing estimate';
+    }
+    ready.append(vendor);
+    if(listings[i]){
+      const quote=document.createElement('a');
+      quote.href='services.html?from=gifts&style='+String(i);
+      quote.textContent='Ask Dan about this '+items[i].toLowerCase();
+      ready.append(quote);
+    }
+    card.append(ready);
     const [fill,x,y]=card.querySelectorAll('input');
     card.querySelector('.gift-adjust button').setAttribute('aria-label','Reset crop for '+items[i]);
     for(const control of [fill,x,y]) control.setAttribute('aria-label',control.parentElement.textContent.trim()+' for '+items[i]);

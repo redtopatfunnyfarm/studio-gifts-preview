@@ -134,6 +134,10 @@ if(page==='services'){
   if(service.selectedIndex===1 && models && /^[a-z0-9 .,&-]{1,175}$/i.test(models)){
     document.querySelector('textarea').value='Please quote setup for '+models+'.';
   }
+  const giftTypes=['coffee mug','classic T-shirt','jigsaw puzzle','framed photograph','personalized frame with an inscription','fleece blanket','sweatshirt','beach towel','holiday photo card','photo print'];
+  if(service.selectedIndex===8 && /^[0-9]$/.test(query.get('style')||'')){
+    document.querySelector('textarea').value='I would like an estimate for a '+giftTypes[Number(query.get('style'))]+'.';
+  }
   function draft(){
     byId('amount').hidden=service.selectedIndex!==3;
     const subject=service.value+(byId('amount').hidden?'':' '+byId('amount').querySelector('select').value);
