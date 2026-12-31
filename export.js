@@ -10,13 +10,21 @@
     setTimeout(() => URL.revokeObjectURL(link.href),6000);
   };
   if(page === 'gifts'){
+    let photoVersion=0;
+    document.addEventListener('gift-opening',()=>photoVersion++);
+    document.addEventListener('collage-opening',()=>photoVersion++);
     for (const product of tool.querySelectorAll('article')) {
       const name = product.querySelector('h2').textContent;
       const button = document.createElement('button');
       button.type = 'button';
       button.setAttribute('aria-label','Save preview of '+name);
       button.textContent = 'Save preview';
-      button.onclick = () => product.querySelector('canvas').toBlob(blob=>save(blob,name+' preview.png'));
+      button.onclick=()=>{
+        const snapshot=photoVersion;
+        product.querySelector('canvas').toBlob(blob=>{
+          if(blob && snapshot===photoVersion)save(blob,name+' preview.png');
+        });
+      };
       product.append(button);
     }
     return;
@@ -115,6 +123,16 @@
     player.hidden=consent.parentElement.hidden=remove.hidden=false;
     action.textContent='Save preview with audio';
   };
+  let stopRecording=null;
+  document.addEventListener('movie-changing',()=>stopRecording?.());
+  tool.addEventListener('input',()=>stopRecording?.());
+  tool.addEventListener('click',event=>{
+    if(['earlier','later'].includes(event.target.id))stopRecording?.();
+  });
+  document.addEventListener('movie-replaced',()=>{
+    reset();
+    note.textContent='720p WebM · Select audio again if you want a soundtrack.';
+  });
   remove.onclick=reset;
   reset();
   note.textContent='720p WebM · Keep this tab open while it plays through once.';
@@ -134,7 +152,14 @@
     let mixer=null;
     let song=null;
     let recorder;
+    let canceled=false;
+    const cancel=()=>{
+      canceled=true;
+      if(recorder && recorder.state!=='inactive')recorder.stop();
+    };
+    stopRecording=cancel;
     function unlock(){
+      if(stopRecording===cancel)stopRecording=null;
       action.removeAttribute('aria-disabled');
       audioArea.disabled=false;
       player.hidden=!address;
@@ -156,14 +181,15 @@
         song.connect(sink);
         stream.addTrack(sink.stream.getAudioTracks()[0]);
       }
+      if(canceled){unlock();return}
       recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
     }catch{
       unlock();
+      if(canceled)return;
       note.textContent='This browser could not record the file. Try another audio format or remove the song.';
       return;
     }
-    let canceled=false;
-    const endIfHidden=()=>{if(document.hidden)canceled=true};
+    const endIfHidden=()=>{if(document.hidden)cancel()};
     document.addEventListener('visibilitychange',endIfHidden);
 
     recorder.ondataavailable=e=>{if(e.data.size) parts.push(e.data)};
@@ -171,7 +197,11 @@
       stream.getTracks().forEach(track=>track.stop());
       document.removeEventListener('visibilitychange',endIfHidden);
       unlock();
-      if(canceled || !parts.length) {
+      if(canceled){
+        note.textContent='Recording canceled. Start again with the current pictures.';
+        return;
+      }
+      if(!parts.length) {
         note.textContent='Recording stopped. Keep the page visible throughout the export and try again.';
         return;
       }

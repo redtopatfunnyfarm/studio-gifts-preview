@@ -174,6 +174,16 @@
     draw();
   };
   window.addEventListener('pagehide', stop);
+  if(!book){
+    document.addEventListener('movie-changing',stop);
+    document.addEventListener('movie-replaced',()=>{
+      get('workTitle').value=get('workTitle').defaultValue;
+      for(const id of ['timing','motion']){
+        const field=get(id);
+        field.selectedIndex=Math.max(0,[...field.options].findIndex(item=>item.defaultSelected));
+      }
+    });
+  }
   window.photoReady(image => {
     stop();
     captions.clear();

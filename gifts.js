@@ -53,12 +53,158 @@
     </div>
     <dialog class="gift-dialog" aria-label="Enlarged product preview">
       <form method="dialog"><button>Close preview</button></form>
+      <button type="button" class="inspect-from-preview">Check print detail</button>
       <img alt="">
     </dialog>`;
   const listings=["https://www.zazzle.com/sage_botanical_home_portrait_coffee_mug-256808123774210344","https://www.zazzle.com/sage_botanical_home_portrait_t_shirt-256221307467714222","https://www.zazzle.com/sage_botanical_home_portrait_jigsaw_puzzle-256957157283004228",null,null,"https://www.zazzle.com/sage_botanical_home_portrait_fleece_blanket-256520403527268742","https://www.zazzle.com/sage_botanical_home_portrait_sweatshirt-256879399842817134","https://www.zazzle.com/sage_botanical_home_portrait_beach_towel-256801028807899767","https://www.zazzle.com/holiday_photo_card_your_home-256687534454098690","https://www.zazzle.com/photo_print_your_home-256197133820491656",null];
+  let giftChanged=false;
+  root.addEventListener('input',event=>{
+    if(!event.target.closest('dialog') && event.target.type!=='file')giftChanged=true;
+  });
+  root.addEventListener('click',event=>{
+    if(event.target.closest('.gift-adjust button,#swap,#reset-slot'))giftChanged=true;
+  });
+  document.addEventListener('gift-confirm',event=>{
+    if(giftChanged && !confirm('Replace the main photo and clear this design, including captions, crops and collage photos?'))event.preventDefault();
+  });
+  const jump=document.createElement('nav');
+  jump.className='jump-products';
+  jump.setAttribute('aria-label','Jump to a gift');
+  for(const [index,name] of items.entries()){
+    const link=document.createElement('a');
+    link.href='#design-'+index;
+    link.textContent=name;
+    jump.append(link);
+  }
+  const prompt=document.createElement('p');
+  prompt.className='gift-hint';
+  prompt.textContent='Jump to a design. Choose Check print detail to inspect faces and save the flat photo for printing. Links marked ↗ open a new tab.';
+  root.querySelector('.gift-grid').before(prompt,jump);
   const cards = Array.from(root.querySelectorAll('article'));
   const dialog = root.querySelector('dialog');
   const find = id => root.querySelector('#'+id);
+  dialog.addEventListener('close',()=>dialog.querySelector('img').removeAttribute('src'));
+  const proof=document.createElement('dialog');
+  proof.id='gift-proof';
+  proof.setAttribute('aria-labelledby','proof-title');
+  proof.innerHTML=`
+    <form method="dialog"><button autofocus>Back to edits</button></form>
+    <h2 id="proof-title"></h2>
+    <div class="proof-controls">
+      <label>Longest side of PNG
+        <select id="proof-size">
+          <option value="2000">Standard · 2,000 px</option>
+          <option value="4000">Large · 4,000 px</option>
+        </select>
+      </label>
+      <label>Long edge of printed area (inches)
+        <input id="proof-inches" type="number" value="8" min="0.5" max="120" step="any" required>
+      </label>
+    </div>
+    <p id="proof-density" role="status"></p>
+    <button id="proof-zoom" aria-pressed="false">Inspect actual pixels</button>
+    <div id="proof-view" tabindex="0" role="region" aria-label="Artwork detail. Use the arrow keys to pan when enlarged."></div>
+    <p id="proof-note"></p>
+    <p id="proof-info">Density estimates use the least detailed photo. Compare faces and edges with the printer’s proof before ordering.</p>
+    <button id="proof-save">Save reviewed PNG</button><p id="proof-result" role="status"></p>`;
+  root.append(proof);
+  let activeCard=null;
+  let revision=0;
+  function releaseProof(){
+    find('proof-result').textContent='';
+    const canvas=find('proof-view').querySelector('canvas');
+    if(canvas)canvas.width=canvas.height=0;
+    find('proof-view').replaceChildren();
+    find('proof-zoom').setAttribute('aria-pressed','false');
+    find('proof-zoom').textContent='Inspect actual pixels';
+    find('proof-save').disabled=true;
+  }
+  function clearProof(){
+    releaseProof();
+    activeCard=null;
+    find('proof-title').textContent=find('proof-note').textContent=find('proof-density').textContent='';
+    find('proof-size').selectedIndex=0;
+    find('proof-inches').value='8';
+  }
+  proof.onclose=()=>{if(!proof.open)clearProof()};
+  function density(){
+    const area=find('proof-view').querySelector('canvas');
+    const inches=find('proof-inches');
+    if(!area)return;
+    const pixels=Math.max(area.width,area.height);
+    const usable=Math.min(pixels,activeCard.sourceLimit);
+    const prefix=area.width+' × '+area.height+' px · ';
+    if(!inches.validity.valid){
+      find('proof-density').textContent=prefix+'Enter a length from 0.5 to 120 inches to check detail.';
+      return;
+    }
+    const ppi=Math.floor(usable/inches.valueAsNumber);
+    find('proof-density').textContent=prefix+'About '+ppi+' pixels per inch. '+
+      (ppi<200?'May look soft. Try a smaller print. ': '')+
+      (usable<pixels?'Source detail limits sharpness.':'');
+  }
+  function renderProof(){
+    releaseProof();
+    try{
+      const output=activeCard.renderPhoto(Number(find('proof-size').value));
+      output.setAttribute('aria-label',activeCard.querySelector('h2').textContent+' flat artwork');
+      output.setAttribute('role','img');
+      find('proof-view').append(output);
+      density();
+      find('proof-save').disabled=false;
+    }catch{
+      find('proof-density').textContent='Could not build this size. Try Standard or use a smaller picture.';
+    }
+  }
+  find('proof-size').onchange=renderProof;
+  find('proof-inches').oninput=density;
+  find('proof-zoom').onclick=()=>{
+    const zoom=find('proof-zoom');
+    const view=find('proof-view');
+    const actual=zoom.getAttribute('aria-pressed')!=='true';
+    zoom.setAttribute('aria-pressed',String(actual));
+    zoom.textContent=actual?'Fit whole artwork':'Inspect actual pixels';
+    view.scrollTo((view.scrollWidth-view.clientWidth)/2,(view.scrollHeight-view.clientHeight)/2);
+    if(actual)view.focus();
+  };
+  function download(canvas,card){
+    const reviewed=proof.open && card===activeCard;
+    const snapshot=revision;
+    const detail=card.querySelector('small').textContent.split(' · PNG ')[0];
+    const report=message=>{
+      card.querySelector('small').textContent=detail+' · PNG '+message;
+      if(proof.open && canvas===find('proof-view').querySelector('canvas'))find('proof-result').textContent=message;
+    };
+    report('preparing…');
+    const title=card.querySelector('h2').textContent;
+    canvas.toBlob(blob=>{
+      if(snapshot!==revision || !document.body.contains(card))return;
+      if(reviewed && (!proof.open || canvas!==find('proof-view').querySelector('canvas')))return;
+      if(!blob){report('Could not save. Try a smaller size.');return}
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(blob);
+      link.download=title+' - '+canvas.width+'x'+canvas.height+'.png';
+      link.click();
+      report('requested · '+canvas.width+' × '+canvas.height+'. Check your downloads.');
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+    });
+  }
+  find('proof-save').onclick=()=>download(find('proof-view').querySelector('canvas'),activeCard);
+  function invalidate(){
+    revision++;
+    if(proof.open)proof.close();
+    clearProof();
+    if(dialog.open)dialog.close();
+    dialog.querySelector('img').removeAttribute('src');
+  }
+  document.addEventListener('gift-opening',()=>{
+    invalidate();
+    version++;
+    if(cards.some(card=>card.inert)){
+      cards.forEach(card=>card.inert=false);
+      find('extra-status').textContent='Opening canceled. Check the previous collage before saving.';
+    }
+  });
   let source, others=[], offset=0, version=0;
   const defaults=()=>({turn:0,zoom:100,panX:0,panY:0});
   const edits=Array.from({length:4},defaults);
@@ -97,7 +243,8 @@
       colors.forEach((c,i)=>shade.addColorStop(i/(colors.length-1),c));
       return shade;
     }
-    let soft=false;
+    card.narrowCaption=false;
+    let largestScale=0;
     function photo(left,top,w,h,n){
       const image=photos[(n+offset)%photos.length];
       const edit=collage ? edits[photos.length===3 && n===2 ? 3 : n] : defaults();
@@ -105,7 +252,7 @@
       const iw=image.naturalWidth, ih=image.naturalHeight;
       const fit=fill.checked?Math.max:Math.min;
       const scale=fit(w/(sideways?ih:iw),h/(sideways?iw:ih))*edit.zoom/100;
-      soft ||= scale>1;
+      largestScale=Math.max(largestScale,scale);
       const width=(sideways?ih:iw)*scale, height=(sideways?iw:ih)*scale;
       ctx.save();
       ctx.beginPath();
@@ -142,6 +289,7 @@
         ctx.font='bold '+Math.round(reserve*.68)+'px Georgia';
         ctx.textAlign='center';
         ctx.textBaseline='middle';
+        if(ctx.measureText(text).width>w-2*border)card.narrowCaption=true;
         ctx.fillText(text,left+w/2,top+h-border-reserve/2,w-2*border);
       }
       ctx.restore();
@@ -149,9 +297,10 @@
     // Both the illustration and standalone artwork use exactly the same crop and layout.
     function artwork(left,top,w,h){
       compose(left,top,w,h);
-      card.saveArtwork=()=>{
+      card.sourceLimit=Math.floor(Math.max(w,h)/largestScale);
+      card.renderPhoto=longEdge=>{
         const output=document.createElement('canvas');
-        const ratio=Math.min(2000/Math.max(w,h),12);
+        const ratio=longEdge/Math.max(w,h);
         output.width=Math.round(w*ratio);
         output.height=Math.round(h*ratio);
         const target=output.getContext('2d');
@@ -163,15 +312,7 @@
           ctx.fillRect(0,0,w,h);
           compose(0,0,w,h);
         }finally{ctx=original}
-        output.toBlob(blob=>{
-          if(!blob){card.querySelector('small').textContent='Could not export. Try a smaller photo.';return}
-          const a=document.createElement('a');
-          a.href=URL.createObjectURL(blob);
-          a.download=items[index]+' - artwork.png';
-          a.click();
-          card.querySelector('small').textContent='Artwork download requested. Check the crop and resolution with the printer.';
-          setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-        });
+        return output;
       };
     }
     if(index===0){
@@ -287,10 +428,14 @@
         ctx.fillText(find('dedication').value.trim() || 'Our family',240,299,318);
       }
     }
-    card.querySelector('small').textContent=soft?'Small image. A higher resolution photo may print more clearly.':'';
+    const detail=Math.floor(Math.min(2000,card.sourceLimit)/8);
+    card.querySelector('small').textContent=(card.narrowCaption?'Your caption is squeezed. Shorten it before printing. ':'')+
+      (index===10?'Check your frame’s screen resolution before saving.':
+        'At 8 inches · about '+detail+' pixels per inch.'+(detail<200?' May print soft. Try a smaller print.':''));
     fill.parentElement.parentElement.nextElementSibling.hidden=!fill.checked;
   }
   function update(){
+    revision++;
     find('collage-tools').hidden=!root.querySelector('input[value=collage]').checked;
     const three = others.length===2;
     find('slot').querySelector('option[value="2"]').disabled=three;
@@ -300,12 +445,14 @@
     cards.forEach(draw);
   }
   cards.forEach((card,i)=>{
+    card.id='design-'+i;
+    card.tabIndex=-1;
     const ready=document.createElement('details');
     ready.className='gift-order';
     const heading=document.createElement('summary');
     heading.textContent=i===10?'Choose your digital frame':listings[i]?'Download & personalize on Zazzle':'Ask about custom framing';
     const instructions=document.createElement('p');
-    instructions.textContent='Save the flat artwork below. The preview uses a reduced copy, up to 2,000 pixels. The PNG contains just your photo layout. Product borders, frame inscriptions and the card message are separate. Re-enter your message on the final design. Check resolution and crop before printing.';
+    instructions.textContent='Download the flat 2,000-pixel PNG here, or choose Check print detail for a larger file. Review the printer’s crop, size and wording before you pay.';
     if(i===4||i===8){
       const reminder=document.createElement('p');
       reminder.textContent='Keep your inscription separately. The card greeting or frame inscription is outside the downloaded photo area.';
@@ -313,12 +460,12 @@
     }
     const save=document.createElement('button');
     save.type='button';
-    save.textContent='Download artwork';
-    save.setAttribute('aria-label','Download artwork for '+items[i]);
-    save.onclick=()=>{if(card.saveArtwork)card.saveArtwork()};
+    save.textContent='Download 2,000 px PNG';
+    save.setAttribute('aria-label','Download 2,000 px PNG for '+items[i]);
+    save.onclick=()=>{if(card.renderPhoto)download(card.renderPhoto(2000),card)};
     if(!ready.contains(heading)) ready.append(heading);
     ready.append(instructions,save);
-    if(i===10)instructions.textContent='Save this image to load on a frame, or ask Dan about setup. Check the display size and file formats for your model.';
+    if(i===10)instructions.textContent='Check the model’s supported file types. Use the digital frame guide to save a JPEG matched to your screen.';
     const vendor=document.createElement('a');
     if(listings[i]){
       const details=document.createElement('p');
@@ -340,13 +487,37 @@
       quote.textContent='Ask Dan about this '+items[i].toLowerCase();
       ready.append(quote);
     }
-    card.append(ready);
+    const review=document.createElement('button');
+    review.type='button';
+    review.className='review-art';
+    review.textContent='Check print detail';
+    review.setAttribute('aria-label','Check print detail for '+items[i]);
+    review.onclick=()=>{
+      if(!card.renderPhoto)return;
+      activeCard=card;
+      find('proof-title').textContent=items[i]+' · artwork';
+      find('proof-note').textContent=(i===4 || i===8)
+        ?'Enter this separately on the '+(i===4?'frame':'card')+' — “'+(find('dedication').value.trim() || (i===4?'Our family':'With love'))+'”. The PNG contains the photo area only.'
+        :'This is the flat image to save. White space inside the image will be part of the file.';
+      if(card.narrowCaption)find('proof-note').textContent+=' Shorten the collage caption to make it easier to read.';
+      renderProof();
+      proof.showModal();
+      proof.scrollTop=0;
+    };
+    for(const link of ready.querySelectorAll('a')){
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      link.setAttribute('aria-label',link.textContent+' (opens a new tab)');
+      if(!link.textContent.includes('↗'))link.textContent+=' ↗';
+    }
+    card.append(review,ready);
     const [fill,x,y]=card.querySelectorAll('input');
     card.querySelector('.gift-adjust button').setAttribute('aria-label','Reset crop for '+items[i]);
     for(const control of [fill,x,y]) control.setAttribute('aria-label',control.parentElement.textContent.trim()+' for '+items[i]);
     card.querySelector('.gift-adjust button').onclick=()=>{
       fill.checked=false;
       x.value=y.value=50;
+      revision++;
       draw(card,i);
       fill.focus();
     };
@@ -354,21 +525,26 @@
       const image=dialog.querySelector('img');
       image.src=card.querySelector('canvas').toDataURL();
       image.alt=items[i]+' preview';
+      dialog.querySelector('.inspect-from-preview').onclick=()=>{
+        dialog.close();
+        review.click();
+      };
       dialog.showModal();
     };
-    card.oninput=()=>draw(card,i);
+    card.oninput=()=>{revision++;draw(card,i)};
   });
   root.querySelector('.gift-panel').oninput=update;
   find('swap').onclick=()=>{offset=(offset+1)%(others.length+1);update()};
   find('more-photos').onchange=async event=>{
+    invalidate();
+    document.dispatchEvent(new Event('collage-opening'));
     const batch=++version;
-    if(event.target.files.length>3){
-      find('extra-status').textContent='Choose up to three extra pictures.';
-      event.target.value='';
-      return;
-    }
     const picks=Array.from(event.target.files);
-    const loaded=await Promise.allSettled(picks.map(async file=>{
+    if(!picks.length){cards.forEach(card=>card.inert=false);return}
+    find('extra-status').textContent='Opening collage photos…';
+    cards.forEach(card=>card.inert=true);
+    event.target.value='';
+    const loaded=await Promise.allSettled((picks.length>3?[]:picks).map(async file=>{
       if (!['image/png','image/webp','image/jpeg'].includes(file.type) || file.size>20000000) throw Error('Unsupported photo');
       const url=URL.createObjectURL(file);
       const image=new Image();
@@ -376,12 +552,36 @@
       try {await image.decode(); if(image.width*image.height>32000000) throw Error("Too large"); return image} finally {URL.revokeObjectURL(url)}
     }));
     if(batch!==version) return;
+    if(picks.length>3 || loaded.some(result=>result.status!=='fulfilled')){
+      const alert=find('extra-status');
+      alert.textContent=picks.length>3?'Choose up to three additional pictures.':'One of the files could not open. Select JPEG, PNG or WebP up to 20 MB and 32 megapixels.';
+      const retain=document.createElement('button');
+      retain.type='button';
+      retain.textContent='Keep previous collage';
+      retain.onclick=()=>{
+        cards.forEach(card=>card.inert=false);
+        alert.textContent='Previous collage restored. Review all pictures before saving.';
+        find('more-photos').focus();
+      };
+      alert.append(' ',retain);
+      retain.focus();
+      return;
+    }
+    if(others.length && !confirm('Replace the previous collage pictures? Captions and crop settings stay with their positions.')){
+      cards.forEach(card=>card.inert=false);
+      find('extra-status').textContent='Previous collage retained.';
+      return;
+    }
+    cards.forEach(card=>card.inert=false);
     offset=0;
-    others=loaded.filter(r=>r.status==='fulfilled').map(r=>r.value);
-    find('extra-status').textContent=others.length<picks.length?'Some files could not open. Use JPEG, PNG or WebP up to 20 MB and 32 megapixels.':others.length+' extra photos loaded. Empty positions repeat.';
+    giftChanged=true;
+    others=loaded.map(result=>result.value);
+    find('extra-status').textContent=others.length+' extra photos loaded. Check crops before downloading.';
     update();
   };
   window.photoReady(image=>{
+    giftChanged=false;
+    invalidate();
     version++;
     others=[];
     offset=0;
@@ -397,6 +597,7 @@
     root.querySelector('input[value=single]').checked=true;
     source=image;
     cards.forEach(card=>{
+      card.inert=false;
       const [fill,x,y]=card.querySelectorAll('input');
       fill.checked=false;
       x.value=y.value=50;

@@ -79,14 +79,16 @@
     save.disabled=!image;
     if(!image)card.querySelector('canvas').hidden=true;
     save.onclick=()=>{
+      if(save.disabled || save.getAttribute('aria-disabled')==='true')return;
       const source=image;
       const started=generation;
       const canvas=card.querySelector('canvas');
       const shape=by('rotateFrame').checked?'upright':'wide';
       const fit=by('cropFrame').checked?'crop':'fit';
       feedback.textContent='Preparing JPEG…';
-      save.disabled=true;
+      save.setAttribute('aria-disabled','true');
       canvas.toBlob(blob=>{
+        save.removeAttribute('aria-disabled');
         save.disabled=!image;
         if(started!==generation||!card.isConnected || source!==image || shape!==(by('rotateFrame').checked?'upright':'wide') ||
            fit!==(by('cropFrame').checked?'crop':'fit')){

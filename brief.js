@@ -125,13 +125,17 @@
   const choice = (select,value)=>Array.from(select.options).some(item=>item.value===value);
   const words = (value,size)=>typeof value==='string' && value.length<=size;
   const validVersion = item=>item && words(item.lyrics,18000) && words(item.notes,2000);
+  let draftRead=0;
   get('readDraft').onchange = async event => {
     const file=event.target.files[0];
     event.target.value='';
+    const read=++draftRead;
     if(!file) return;
     try {
       if(file.size>5000000) throw new Error();
-      const data=JSON.parse(await file.text());
+      const text=await file.text();
+      if(read!==draftRead)return;
+      const data=JSON.parse(text);
       if(data?.type!=='StudioSongDraft-v1'||!choice(tier,data.tier)||!choice(occasion,data.occasion)||
         !Array.isArray(data.answers)||data.answers.length!==questions.length||
         !data.answers.every(a=>typeof a==='string')||!validVersion(data)||
@@ -141,12 +145,14 @@
       apply(data);
       feedback.textContent='Draft opened. Check the restored answers and review the lyrics again.';
     } catch {
+      if(read!==draftRead)return;
       feedback.textContent='Choose a Studio song draft JSON file up to 5 MB. Your current answers have been kept.';
     }
   };
-  get('clear').addEventListener('click',()=>{if(questions.every(f=>!f.value))invalidate()});
+  get('clear').addEventListener('click',()=>{draftRead++;if(questions.every(f=>!f.value))invalidate()});
   get('clearSongProject').onclick=()=>{
     if(!confirm('Remove all answers, lyrics and versions from this tab? Your downloaded files will stay on your device.')) return;
+    draftRead++;
     apply({tier:tier.options[0].value,occasion:occasion.options[0].value,answers:questions.map(()=>''),lyrics:'',notes:'',revisions:[]});
     feedback.textContent='Project cleared from this tab.';
     get('saveDraft').focus();

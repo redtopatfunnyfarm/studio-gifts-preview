@@ -11,6 +11,9 @@ if (byId('upload')) {
   clear.onclick=()=>{
     if(!confirm('Clear this tab and reopen the sample? Unsaved edits will be lost. Downloads and saved projects stay on your device or in your gallery.'))return;
     document.querySelectorAll('input,textarea').forEach(field=>field.value='');
+    document.dispatchEvent(new Event('scan-opening'));
+    document.dispatchEvent(new Event('movie-changing'));
+    document.dispatchEvent(new Event('gift-opening'));
     location.replace(location.pathname);
   };
   byId('sample').after(clear);
@@ -30,11 +33,24 @@ if (byId('upload')) {
     });
     document.addEventListener('click',e=>{if(['earlier','later'].includes(e.target.id))mark()});
   }
+  document.addEventListener('change',e=>{
+    if(book && e.target.id==='bookShape')hasEdits=true;
+    if(movie && e.target.closest('.exports fieldset'))hasEdits=true;
+  });
   document.addEventListener('scan-edit',()=>{hasEdits=true});
   document.addEventListener('scan-reset',()=>{hasEdits=false});
   async function show(files) {
+    if(page==='gifts'){
+      if(!document.dispatchEvent(new Event('gift-confirm',{cancelable:true})))return;
+      document.dispatchEvent(new Event('gift-opening'));
+      byId('tool').inert=true;
+    }
     if(page==='frames')document.dispatchEvent(new Event('frame-opening'));
-    if(movie && hasEdits && !confirm('Replace your slideshow photos? This clears the current order and captions.'))return;
+    if(movie && hasEdits && !confirm('Replace this slideshow? The current title, captions, audio, permission and recording will be cleared.'))return;
+    if(movie){
+      document.dispatchEvent(new Event('movie-changing'));
+      byId('tool').inert=true;
+    }
     if(scan && hasEdits && !confirm('Replace this scan and clear your edits? Download a copy first if you want to keep them.'))return;
     if(scan){
       document.dispatchEvent(new Event('scan-opening'));
@@ -58,16 +74,27 @@ if (byId('upload')) {
         continue;
       }
       const img = new Image();
-      const localURL = sample ? file : URL.createObjectURL(file);
-      img.src = localURL;
+      let localURL;
       try {
+        if(!sample && page==='gifts'){
+          // Retain a decodable local source for full-resolution review without a second lossy encode.
+          img.src=await new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(reader.result);
+            reader.onerror=reader.onabort=()=>reject(Error('Photo unavailable'));
+            reader.readAsDataURL(file);
+          });
+        }else{
+          localURL=sample ? file : URL.createObjectURL(file);
+          img.src=localURL;
+        }
         await img.decode();
         if(scan && Math.max(img.naturalWidth,img.naturalHeight)>16384){
           skipped++;
           continue;
         }
         if (img.width * img.height > 32000000) {skipped++; continue}
-        if (!sample) {
+        if (!sample && page!=='gifts') {
           const canvas = document.createElement('canvas');
           if(scan){
             img.scanFile=file;
@@ -82,10 +109,37 @@ if (byId('upload')) {
           await img.decode();
         }
         images.push(img);
-      } catch {skipped++} finally {if (!sample) URL.revokeObjectURL(localURL)}
+      } catch {skipped++} finally {if (!sample && localURL) URL.revokeObjectURL(localURL)}
     }
     if (token !== request) return;
     statusLine.textContent = skipped ? 'Skipped '+skipped+' files. Choose JPEG, PNG or WebP under 20 MB and 32 megapixels.' : (typeof files[0]==='string'?'Sample':'Your selection')+' · '+images.length+' on this device';
+    if(movie){
+      byId('tool').inert=false;
+      if(!images.length){
+        statusLine.textContent='Choose 1 to 30 JPEG, PNG or WebP photos. The previous slideshow is still open.';
+        return;
+      }
+      document.dispatchEvent(new Event('movie-replaced'));
+    }
+    if(page==='gifts'){
+      byId('tool').inert=false;
+      if(!images.length){
+        statusLine.textContent='That photo could not open. Use JPEG, PNG or WebP up to 20 MB and 32 megapixels. Choose the previous picture to continue or open the sample.';
+        if(window.photos?.length){
+          const resume=document.createElement('button');
+          resume.type='button';
+          resume.textContent='Keep previous design';
+          byId('tool').inert=true;
+          resume.onclick=()=>{
+            byId('tool').inert=false;
+            statusLine.textContent='Previous design restored.';
+            picker.focus();
+          };
+          statusLine.append(' ',resume);
+        }
+        return;
+      }
+    }
     if (book && !images.length){
       statusLine.textContent=files.length?'No new photos opened. Choose JPEG, PNG or WebP.':'Choose one to 30 photos.';
       if(window.photos?.length){
@@ -150,7 +204,7 @@ if (byId('upload')) {
   picker.onchange = () => {
     const files = Array.from(picker.files);
     picker.value = '';
-    if (files.length > 30 && book)show([]);
+    if (files.length > 30 && (book||movie))show([]);
     else if (files.length > 30) statusLine.textContent='Choose up to 30 photos per preview.';
     else if (files.length) show(files);
   };
@@ -263,6 +317,11 @@ if(page==='services'){
   const giftTypes=['coffee mug','classic T-shirt','jigsaw puzzle','framed photograph','personalized frame with an inscription','fleece blanket','sweatshirt','beach towel','holiday photo card','photo print'];
   if(service.selectedIndex===8 && /^[0-9]$/.test(query.get('style')||'')){
     document.querySelector('textarea').value='I would like an estimate for a '+giftTypes[Number(query.get('style'))]+'.';
+    const box=document.querySelector('textarea');
+    box.value+='\nPrinted photo area (width × height in inches): \nQuantity: ';
+    if(query.get('style')==='4'||query.get('style')==='8'){
+      box.value+='\nI will confirm the exact wording and placement separately before printing.';
+    }
   }
   const note=document.querySelector('textarea');
   const savedNotes=new Map();
