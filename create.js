@@ -117,7 +117,12 @@
       const length = count * Number(get('timing').value);
       get('workNote').textContent = length + ' seconds total. Playback loops until paused.';
     }
-    if (focusBefore.disabled) get(book?"showCover":"watch").focus();
+    if (focusBefore.disabled) {
+      const opposite = {prior:'after', after:'prior', earlier:'later', later:'earlier'};
+      const target = get(opposite[focusBefore.id]);
+      if (target && !target.disabled) target.focus();
+      else get(book ? 'showCover' : 'watch').focus();
+    }
     if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const effect = book ? 'page' : get('motion').value;
       const start = {page:'perspective(900px) rotateY(-22deg)',slide:'translateX(8%)',fade:'scale(1)'};

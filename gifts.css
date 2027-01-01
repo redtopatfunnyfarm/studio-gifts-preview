@@ -70,3 +70,18 @@
   #proof-view canvas{max-height:34vh}
   #proof-save{width:100%}
 }
+
+#gift-sequence{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:10px;margin:.7rem 0}
+#gift-sequence:empty{display:none}
+#gift-sequence>div{display:grid;align-content:start;grid-template-columns:1fr 1fr;gap:5px;padding:8px;background:var(--paper);border:1px solid #bcb19c;border-radius:10px}
+#gift-sequence img,#gift-sequence span{grid-column:1/-1;justify-self:center}
+#gift-sequence img{width:100%;height:98px;object-fit:contain}
+#gift-sequence span{font-size:.94rem;text-align:center;font-weight:600}
+#tool #gift-sequence button{margin:0;padding:7px;min-height:44px}
+#tool #gift-sequence button:disabled{background:#e5decf;color:#65615c}
+@media(max-width:430px){
+  #gift-sequence{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #gift-sequence>div{padding:5px}
+  #gift-sequence img{height:74px}
+  #gift-sequence span{font-size:14px;min-height:3em}
+}

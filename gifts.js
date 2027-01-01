@@ -12,6 +12,8 @@
       <div id="collage-tools" hidden>
         <label>Add up to three more photos <input id="more-photos" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
         <button type="button" id="swap">Rotate photo order</button>
+        <p role="status" id="layout-summary"></p>
+        <div id="gift-sequence" role="group" aria-label="Collage photo order"></div>
         <label>Spacing <input type="range" id="spacing" min="0" max="20" value="8"></label>
         <details id="arrange">
           <summary>Arrange and caption the collage</summary>
@@ -205,7 +207,7 @@
       find('extra-status').textContent='Opening canceled. Check the previous collage before saving.';
     }
   });
-  let source, others=[], offset=0, version=0;
+  let source, others=[], order=[0], version=0;
   const defaults=()=>({turn:0,zoom:100,panX:0,panY:0});
   const edits=Array.from({length:4},defaults);
   const current=()=>edits[Number(find('slot').value)];
@@ -246,7 +248,7 @@
     card.narrowCaption=false;
     let largestScale=0;
     function photo(left,top,w,h,n){
-      const image=photos[(n+offset)%photos.length];
+      const image=photos[order[n%photos.length]];
       const edit=collage ? edits[photos.length===3 && n===2 ? 3 : n] : defaults();
       const sideways=edit.turn%180!==0;
       const iw=image.naturalWidth, ih=image.naturalHeight;
@@ -279,11 +281,16 @@
       const W=w-2*border-gap, H=h-2*border-reserve-gap;
       const col=W*find('split').value/100, row=H*find('rows').value/100;
       const l=left+border,t=top+border;
-      const three=photos.length===3;
-      photo(l,t,col,three?H+gap:row,0);
-      photo(l+col+gap,t,W-col,row,1);
-      if(!three) photo(l,t+row+gap,col,H-row,2);
-      photo(l+col+gap,t+row+gap,W-col,H-row,three?2:3);
+      if(photos.length===2){
+        photo(l,t,col,H+gap,0);
+        photo(l+col+gap,t,W-col,H+gap,1);
+      }else{
+        const three=photos.length===3;
+        photo(l,t,col,three?H+gap:row,0);
+        photo(l+col+gap,t,W-col,row,1);
+        if(!three)photo(l,t+row+gap,col,H-row,2);
+        photo(l+col+gap,t+row+gap,W-col,H-row,three?2:3);
+      }
       if(text){
         ctx.fillStyle=['#222','#203e39'].includes(color)?'#ffffff':'#182f29';
         ctx.font='bold '+Math.round(reserve*.68)+'px Georgia';
@@ -434,14 +441,79 @@
         'At 8 inches · about '+detail+' pixels per inch.'+(detail<200?' May print soft. Try a smaller print.':''));
     fill.parentElement.parentElement.nextElementSibling.hidden=!fill.checked;
   }
+  const sequence=find('gift-sequence');
+  function buildOrder(){
+    const scans=[source,...others];
+    order=scans.map((photo,i)=>i);
+    sequence.replaceChildren();
+    if(scans.length===1)return;
+    for(const [i,image] of scans.entries()){
+      const slot=document.createElement('div');
+      const thumb=document.createElement('img');
+      const preview=document.createElement('canvas');
+      const scale=152/Math.max(image.naturalWidth,image.naturalHeight);
+      preview.width=Math.max(1,Math.round(image.naturalWidth*scale));
+      preview.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      preview.getContext('2d').drawImage(image,0,0,preview.width,preview.height);
+      thumb.src=preview.toDataURL();
+      thumb.alt='Photo '+(i+1);
+      const where=document.createElement('span');
+      slot.append(thumb,where);
+      for(const [step,label] of [[-1,'Move earlier'],[1,'Move later']]){
+        const move=document.createElement('button');
+        move.type='button';
+        move.textContent=step<0?'←':'→';
+        move.setAttribute('aria-label',label+' · Photo '+(i+1));
+        move.onclick=()=>{
+          const at=order.indexOf(i),dest=at+step;
+          if(dest<0||dest>=order.length)return;
+          [order[at],order[dest]]=[order[dest],order[at]];
+          giftChanged=true;
+          update();
+          const actions=slot.querySelectorAll('button');
+          (move.disabled?actions[step<0?1:0]:move).focus();
+        };
+        slot.append(move);
+      }
+      slot.dataset.photo=String(i);
+      sequence.append(slot);
+    }
+  }
+  function orderLabels(positions){
+    const labels=[];
+    for(const [place,original] of order.entries()){
+      const slot=sequence.querySelector('[data-photo="'+original+'"]');
+      if(!slot)continue;
+      const description=positions[order.length===3 && place===2?3:place]+' · Photo '+(original+1);
+      slot.querySelector('span').textContent=description;
+      const [back,next]=slot.querySelectorAll('button');
+      back.disabled=place===0;
+      next.disabled=place===order.length-1;
+      if(slot!==sequence.children[place])sequence.insertBefore(slot,sequence.children[place]||null);
+      labels.push(description);
+    }
+    return labels.join(', ');
+  }
   function update(){
     revision++;
     find('collage-tools').hidden=!root.querySelector('input[value=collage]').checked;
-    const three = others.length===2;
-    find('slot').querySelector('option[value="2"]').disabled=three;
-    if(three && find('slot').value==='2'){find('slot').value='0';syncSlot()}
-    find('slot').querySelector('option[value="0"]').textContent=three?'Left column':'Top left';
-
+    const count=others.length+1;
+    const pair=count===2;
+    const three=count===3;
+    const selector=find('slot');
+    const names=pair?['Left','Right',null,null]:three?['Left column','Top right',null,'Bottom right']:
+      ['Top left','Top right','Bottom left','Bottom right'];
+    for(const option of selector.options){
+      option.disabled=!names[option.value];
+      option.hidden=option.disabled;
+      if(!option.disabled)option.textContent=names[option.value];
+    }
+    if(!names[selector.value]){selector.value='0';syncSlot()}
+    find('rows').parentElement.hidden=pair;
+    find('swap').disabled=count===1;
+    const labels=orderLabels(names);
+    find('layout-summary').textContent=count===1?'One photo repeats in four positions. Add another for a two-photo layout.':
+      count+' photos · '+(pair?'Side by side':three?'One large and two small':'Four positions')+' · '+labels+'.';
     cards.forEach(draw);
   }
   cards.forEach((card,i)=>{
@@ -534,7 +606,7 @@
     card.oninput=()=>{revision++;draw(card,i)};
   });
   root.querySelector('.gift-panel').oninput=update;
-  find('swap').onclick=()=>{offset=(offset+1)%(others.length+1);update()};
+  find('swap').onclick=()=>{order.push(order.shift());update()};
   find('more-photos').onchange=async event=>{
     invalidate();
     document.dispatchEvent(new Event('collage-opening'));
@@ -573,20 +645,66 @@
       return;
     }
     cards.forEach(card=>card.inert=false);
-    offset=0;
     giftChanged=true;
     others=loaded.map(result=>result.value);
+    buildOrder();
     find('extra-status').textContent=others.length+' extra photos loaded. Check crops before downloading.';
     update();
   };
+  if(window.albumProject && window.attachGiftDraft){
+    const fields=['outer','rows','split','spacing'];
+    const layout=mode=>root.querySelector('input[value='+mode+']');
+    const productFields=card=>card.querySelectorAll('input');
+    const read=()=>({
+      collage:layout('collage').checked,order:[...order],
+      mat:find('mat').selectedIndex,slot:Number(find('slot').value),
+      caption:find('caption').value,dedication:find('dedication').value,
+      ...Object.fromEntries(fields.map(id=>[id,Number(find(id).value)])),
+      positions:edits.map(edit=>({...edit})),
+      products:cards.map(card=>{
+        const [fill,x,y]=productFields(card);
+        return {fill:fill.checked,x:Number(x.value),y:Number(y.value)};
+      })
+    });
+    function restore(settings){
+      invalidate();
+      order=[...settings.order];
+      layout(settings.collage?'collage':'single').checked=true;
+      find('mat').selectedIndex=settings.mat;
+      find('slot').value=settings.slot;
+      for(const id of ['caption','dedication',...fields])find(id).value=settings[id];
+      edits.forEach((edit,index)=>Object.assign(edit,settings.positions[index]));
+      cards.forEach((card,index)=>{
+        const [fill,x,y]=productFields(card);
+        const crop=settings.products[index];
+        fill.checked=crop.fill;
+        x.value=crop.x;
+        y.value=crop.y;
+      });
+      syncSlot();
+      update();
+      giftChanged=true;
+    }
+    window.attachGiftDraft({
+      read,restore,
+      open(selected){
+        if(selected[0]!==source || selected.length>4 || selected.length<1)throw Error();
+        others=selected.slice(1);
+        buildOrder();
+        layout(others.length?'collage':'single').checked=true;
+        find('extra-status').textContent='These are your selected gallery scans. Start a new design from your gallery to change the photos.';
+        update();
+      }
+    });
+  }
   window.photoReady(image=>{
     giftChanged=false;
     invalidate();
     version++;
     others=[];
-    offset=0;
     find('dedication').value='';
     find('caption').value='';
+    find('arrange').open=false;
     find('slot').selectedIndex=0;
     find('mat').selectedIndex=0;
     ['outer','rows','split','spacing'].forEach(id=>find(id).value=find(id).defaultValue);
@@ -596,6 +714,7 @@
     find('extra-status').textContent='Choose extra photos to replace the repeated example.';
     root.querySelector('input[value=single]').checked=true;
     source=image;
+    buildOrder();
     cards.forEach(card=>{
       card.inert=false;
       const [fill,x,y]=card.querySelectorAll('input');

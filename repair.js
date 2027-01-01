@@ -234,7 +234,7 @@
         const distance=e.shiftKey?10:1;
         x=Math.min(width-1,Math.max(0,x+distance*((e.key==='ArrowRight')-(e.key==='ArrowLeft'))));
         y=Math.min(height-1,Math.max(0,y+distance*((e.key==='ArrowDown')-(e.key==='ArrowUp'))));
-        by('spotStatus').textContent='Brush at '+Math.round(100*x/width)+'% across and '+Math.round(100*y/height)+'% down.';
+        by('spotStatus').textContent='Brush at column '+(x+1)+' of '+width+', row '+(y+1)+' of '+height+'.';
         mark();
       }
     };
