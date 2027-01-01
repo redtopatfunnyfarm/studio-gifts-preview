@@ -450,7 +450,7 @@
     const ready=document.createElement('details');
     ready.className='gift-order';
     const heading=document.createElement('summary');
-    heading.textContent=i===10?'Choose your digital frame':listings[i]?'Download & personalize on Zazzle':'Ask about custom framing';
+    heading.textContent=i===10?'Choose your digital frame':listings[i]?'Save artwork and customize at the store':'Ask about custom framing';
     const instructions=document.createElement('p');
     instructions.textContent='Download the flat 2,000-pixel PNG here, or choose Check print detail for a larger file. Review the printer’s crop, size and wording before you pay.';
     if(i===4||i===8){

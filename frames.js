@@ -141,8 +141,8 @@
     }
     const selected=[...choices];
     const total=selected.length;
-    options.hidden=clear.hidden=quote.hidden=jump.hidden=!total;
-    options.hidden=!(total || image?.src.startsWith('data:'));
+    quote.hidden=jump.hidden=!total;
+    options.hidden=clear.hidden=!(total || image?.src.startsWith('data:'));
     by('addAnother').hidden=total===0||total===3;
     returnLink.textContent=total===3?'Compare 3 frames or remove one ↑':'Compare '+total+' selected ↑';
     status.textContent=total?total+' of 3 selected. '+(total===3?'Remove a frame to switch choices.':'Choose another frame to compare.'):'Choose up to three frames below.';
@@ -215,14 +215,15 @@
   clear.onclick=()=>{
     choices.clear();
     by('cropFrame').checked=by('rotateFrame').checked=false;
-    by('sample').click();
+    if(!window.albumProject)by('sample').click();
+    else refresh();
     sync();
-    mode.focus();
+    heading.focus();
   };
   document.addEventListener('frame-opening',()=>{
     generation++;
     image=null;
-    by('frame-photo').hidden=!choices.size;
+    by('frame-photo').hidden=clear.hidden=!choices.size;
     window.photos=[];
     for(const card of cards.values()){
       card.querySelector('button').disabled=true;
@@ -236,7 +237,7 @@
   });
   window.photoReady(photo=>{
     image=photo;
-    by('frame-photo').hidden=!choices.size&&!photo.src.startsWith('data:');
+    by('frame-photo').hidden=clear.hidden=!choices.size&&!photo.src.startsWith('data:');
     for(const card of cards.values()){
       card.querySelector('button').disabled=false;
       card.querySelector('[role=status]').textContent='';

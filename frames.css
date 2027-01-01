@@ -103,3 +103,6 @@
 .frame-choices button[aria-pressed=true]{outline:3px solid #924625;outline-offset:3px}
 .frame-choices button[aria-pressed=true]:focus-visible{outline-color:#133832;outline-offset:5px}
 .frame-help{scroll-margin-top:74px}
+
+@media(min-width:961px){.frame-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#clearFrames:focus-visible{outline:3px solid #944421;outline-offset:4px}
